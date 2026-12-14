@@ -12,7 +12,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.4.7"
+version = "0.4.8"
 edition = "2024"
 # gpui-kit 1.0 的 gpui-macros 用到 1.100 才稳定的 str::trim_prefix。
 rust-version = "1.100"

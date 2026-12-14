@@ -3,6 +3,17 @@
 本项目的版本发布见 [GitHub Releases](https://github.com/zhuangbiaowei/telaread-desktop/releases)。
 下面按版本记录桌面端的主要变化；更细的提交历史见 `git log`。
 
+## v0.4.8 — 2026-12-15
+
+**通过 AppImage 官方目录的校验**：`.desktop` 文件的 `Version` 从 1.5 降到 1.4。
+
+- `appimage.github.io` 的自动测试跑在 Ubuntu 22.04 上，其 `desktop-file-validate`
+  （desktop-file-utils 0.26）只识别到 Desktop Entry 规范 1.4；`Version=1.5` 被判为
+  「not a known version」，导致目录收录 PR（AppImage/appimage.github.io#11601）的
+  自动测试以 `FATAL: desktop-file-validate did not exit cleanly` 中断。
+- desktop 文件没有使用规范 1.5 才引入的键（如 `SingleMainWindow`），因此声明 `Version=1.4`
+  是准确的，也让 0.26 与更新版本的校验器都能通过。
+
 ## v0.4.7 — 2026-12-14
 
 **修复启动闪退**：正文里含数学公式图片的引用块会让阅读面板直接崩溃（gpui-kit 1.0 已修复）。
