@@ -3,6 +3,32 @@
 本项目的版本发布见 [GitHub Releases](https://github.com/zhuangbiaowei/telaread-desktop/releases)。
 下面按版本记录桌面端的主要变化；更细的提交历史见 `git log`。
 
+## v0.4.7 — 2026-12-14
+
+**修复启动闪退**：正文里含数学公式图片的引用块会让阅读面板直接崩溃（gpui-kit 1.0 已修复）。
+
+- 根因在 GPUI 0.8：HTML 模式没有源码偏移，同一个 `TextView` 里每个「带内联图片的段落」
+  都拿到同一个 element id（`"p"`），它们的 `InlineFlow` 布局缓存互相串用。段落 item 数
+  不同时 `gpui-base` 在 `InlineFlow::prepaint`（`text/inline_flow.rs:481`）索引越界 panic，
+  进程退出；item 数相同时不报错但会画错文字。含 `<em><img></em>` 的数学段落是典型触发形状。
+- gpui-kit 1.0 的 gpui-base 改为按段落的渲染状态生成唯一 element id，因此删除了之前
+  「一段一个 `TextView`」的规避实现，恢复整块渲染。
+- 回归测试：`gui_reader::multi_paragraph_block_renders_without_inline_flow_panic`
+  用真实文章里的两段形状画一帧，守住这个 bug 不再回归。
+
+**依赖升级**：`gpui-kit` 从 0.8.0 升级到 1.0.0，默认后端由 `gpui-pre` 快照切换为官方 GPUI `0.3.0`。
+
+- `gpui_kit::open_window` 自 0.13 起异步返回 `Task`，启动入口改为 `.detach_and_log_err(cx)`；
+  GUI 测试改用同步的 `TestAppContext::open_window`，并在内容外挂载同一个 `base::Root`。
+- 测试直接依赖从 `gpui-pre = 0.3.9` 换成官方 `gpui = 0.3.0`（与 Kit 共用同一运行时），
+  `Cargo.lock` 同步更新。
+- 最低 Rust 版本从 1.92 提到 **1.100**：gpui-kit 1.0 的 `gpui-macros` 用到
+  `str::trim_prefix`（Rust 1.100 才稳定），更旧的工具链会报 `E0658`。升级前先
+  `rustup update stable`。
+- 核对了 0.8 → 1.0 的其余破坏性变更（`Theme` 结构体与 `IconName` 的 `#[non_exhaustive]`、
+  `Colorize::mix` 权重、`Sheet::title` 的 `'static`、对话框返回 `DialogId` 等）：本项目未使用，
+  或代码已兼容。
+
 ## v0.4.6 — 2026-11-04
 
 **网页更新跟随**：网页端改了文章，本地缓存不再永远是旧的那一版。

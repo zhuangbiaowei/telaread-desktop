@@ -216,7 +216,7 @@ pub fn run(app: GuiApp) {
                     )
                 })
             })
-            .expect("open Tela window");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }
@@ -238,7 +238,7 @@ pub fn run_demo() {
             })
             .detach();
             gpui_kit::open_window(window_options(cx), cx, |_, cx| cx.new(|_| BootView::new()))
-                .expect("open Tela window");
+                .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

@@ -3,17 +3,19 @@
 # 依据：docs/development_plan.md §4「目录与路径契约」、§5「模块划分」、
 #       docs/architecture.md §3.1「版本锁定」。
 #
-# 注意：gpui-kit 对 gpui-pre 的依赖是精确版本（=0.3.9），不要手动 `cargo update`
-# 到更新的 gpui-pre，否则组件层可能编译不过（见 docs/architecture.md §3.1 注）。
+# 注意：gpui-kit 对官方 GPUI 的依赖是精确版本（1.0.0 → gpui =0.3.0），不要手动
+# `cargo update` 到更新的 gpui，否则组件层可能编译不过（见 docs/architecture.md §3.1 注）。
+# Kit 的 GPUI 会随 1.x 的 minor 版本升级，这里用 `~1.0.0` 只收 1.0.x 的修复。
 
 [workspace]
 resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.4.6"
+version = "0.4.7"
 edition = "2024"
-rust-version = "1.92"
+# gpui-kit 1.0 的 gpui-macros 用到 1.100 才稳定的 str::trim_prefix。
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
@@ -36,7 +38,7 @@ toml = "0.8"
 thiserror = "2"
 uuid = { version = "1", features = ["v7"] }
 # M2 起（tela-ui）：GUI 依赖需要 libxkbcommon/vulkan 等系统库。
-gpui-kit = "0.8.0"
+gpui-kit = "~1.0.0"
 # M1 起（tela-store）：
 rusqlite = { version = "0.41", features = ["bundled", "backup", "functions"] }
 im = "15"

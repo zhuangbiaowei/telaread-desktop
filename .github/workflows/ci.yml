@@ -1,6 +1,6 @@
 # CI：与本地实际命令逐条一致（docs/development_plan.md §9）。
 #
-# 本地复现（Linux + bash，已验证工具链 rustc/cargo 1.98.1、rustfmt 1.9.0、clippy 0.1.98）：
+# 本地复现（Linux + bash，已验证工具链 rustc/cargo 1.100.1、rustfmt 1.11.0、clippy 0.1.100）：
 #   cargo fmt --all --check
 #   cargo clippy --workspace --all-targets -- -D warnings
 #   cargo build --workspace --locked
@@ -10,7 +10,7 @@
 #   cargo build -p tela-app --features gui --bin tela-gui --locked
 #
 # 说明：
-# - toolchain 用 stable（当前解析到 1.98.1）；workspace 的 rust-version = 1.92 是最低支持版本，
+# - toolchain 用 stable（当前解析到 1.100.1）；workspace 的 rust-version = 1.100 是最低支持版本，
 #   不是最高版本，因此 CI 用 stable 不会与本地产生行为差。
 # - `--locked` 保证 Cargo.lock 与清单一致，避免 CI 悄悄升级依赖（对应 architecture.md §3.1 版本锁定）。
 # - GUI 测试用 GPUI 的 test-support 无头运行（本机实测去掉 DISPLAY/WAYLAND_DISPLAY 也通过），

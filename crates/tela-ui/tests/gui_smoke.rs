@@ -1,39 +1,32 @@
 //! S0 GUI 冒烟：用 GPUI 的真实测试 harness 打开窗口、渲染一帧、断言视图状态。
 //!
-//! 为什么不用 `gpui-kit/test-support`：gpui-kit 0.8.0 的 `test-support` 会引用
-//! 可选的 `gpui-fast?/test-support`，Cargo 解析时会把 gpui-fast 拉进依赖图，
-//! 而它与 gpui-pre 0.3.9 的 cocoa / unicode-properties 精确版本互斥（实测解析失败）。
-//! GPUI 自带的 test-support 足以提供 `#[gpui::test]` 与 `TestAppContext`；
+//! 为什么不用 `gpui-kit/test-support`：GPUI 1.0 默认后端是官方 `gpui 0.3.0`，
+//! 它自带的 test-support 已足以提供 `#[gpui::test]` 与 `TestAppContext`；
+//! Kit 的 `test-support` 还会额外打开 base / component 的测试辅助，这里用不到。
 //! 元素级视觉断言由 S2/S3 的纯视图模型测试 + 真实窗口截图承担。
 //!
 //! 运行：`cargo test -p tela-ui --features gui-test --test gui_smoke`
 
-use gpui::{
-    AppContext, Bounds, Point, Size, TestAppContext, WindowBounds, WindowOptions, px, size,
-};
+use gpui::{AppContext, Entity, Render, Size, TestAppContext, Window, px, size};
 
-fn open_window<V: gpui::Render>(
+fn open_window<V: Render>(
     cx: &mut TestAppContext,
-    size: Option<Size<gpui::Pixels>>,
-    build: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>,
-) -> (gpui::AnyWindowHandle, gpui::Entity<V>) {
-    cx.update(|cx| {
-        let bounds = size
-            .map(|size| Bounds {
-                origin: Point::default(),
-                size,
-            })
-            .unwrap_or_else(|| Bounds::maximized(None, cx));
-        gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            cx,
-            build,
-        )
-        .expect("open test window")
-    })
+    window_size: Option<Size<gpui::Pixels>>,
+    build: impl FnOnce(&mut Window, &mut gpui::App) -> Entity<V>,
+) -> (gpui::AnyWindowHandle, Entity<V>) {
+    // `gpui_kit::open_window` is asynchronous since 1.0; tests use the
+    // synchronous test windows and mount the same Base Root around the view.
+    let mut content = None;
+    let build = |window: &mut Window, cx: &mut gpui::Context<gpui_kit::base::Root>| {
+        let view = build(window, cx);
+        content = Some(view.clone());
+        gpui_kit::base::Root::new(view, window, cx)
+    };
+    let window = match window_size {
+        Some(window_size) => cx.open_window(window_size, build),
+        None => cx.add_window(build),
+    };
+    (window.into(), content.expect("the window ran its builder"))
 }
 
 #[gpui::test]

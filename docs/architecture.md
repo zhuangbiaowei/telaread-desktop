@@ -6,7 +6,7 @@
 > `docs/api/openapi.json` 与 `crates/tela-proto` 为准。
 
 > 版本：0.1（设计稿）
-> 技术栈：Rust 2024 + GPUI + gpui-kit 0.8.x
+> 技术栈：Rust 2024 + GPUI + gpui-kit 1.0.x
 > 目标平台：macOS 15+、Windows 10+、Linux（Wayland / X11 + Vulkan）
 > 配套文档：[`api-proposal.md`](./api-proposal.md)（协议）、[`product-design.md`](./product-design.md)（产品）
 
@@ -34,8 +34,8 @@
 | 正文对象是**按顶层块切分的 HTML** | `packages/content/src/object.ts` | 双语对照、翻译流式叠加都按块索引 |
 | 高亮锚点是 `leafId + 字符偏移 + 上下文` | `packages/sync/src/rows.ts` | 必须能定位到叶子并做重锚 |
 | 只有 4 种阅读语言 | `READING_LANGUAGES` | 翻译与字体回退可枚举 |
-| GPUI 是 pinned 快照 | gpui-kit 0.8.0 → `gpui-pre 0.3.9` | 不能随便升；需要一层薄封装隔离 |
-| Rust 1.92+ / edition 2024 | gpui-kit 安装文档 | CI 与开发环境固定版本 |
+| GPUI 由 Kit 精确锁定 | gpui-kit 1.0.0 → 官方 `gpui 0.3.0` | 不能随便升；需要一层薄封装隔离 |
+| Rust 1.100+ / edition 2024 | gpui-kit 1.0 安装文档 | CI 与开发环境固定版本；gpui-macros 用到 1.100 才稳定的 `trim_prefix` |
 | Linux 需要 Vulkan + Wayland/X11 | gpui-kit 安装文档 | 发布说明要写清 |
 
 ### 1.3 质量目标
@@ -156,7 +156,7 @@ tela-app ──▶ tela-ui ──▶ tela-content ──▶ tela-proto
 
 | 领域 | 选择 | 理由 | 备选 |
 |---|---|---|---|
-| GUI | `gpui-kit = "0.8"` | 官方推荐单依赖；含 75+ 组件、虚拟列表、富文本、主题 | 直接用 `gpui-pre`（API 更底层，工作量大） |
+| GUI | `gpui-kit = "~1.0"` | 官方推荐单依赖；含 75+ 组件、虚拟列表、富文本、主题 | 直接用 `gpui`（API 更底层，工作量大） |
 | HTTP | `reqwest`（rustls, http2, stream） | 成熟、连接池、超时/重试可控 | GPUI 内置 `http_client`（能力较弱，cookie 不便） |
 | 序列化 | `serde` + `serde_json` | 与 wire 格式一致 | `simd-json`（收益有限） |
 | SQLite | `rusqlite`（bundled） | 同步 API 适合专用线程；可控制 pragma、FTS5 | `sqlx`（异步、编译期检查，但运行时与复杂度更高） |
@@ -185,11 +185,11 @@ members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-gpui-kit = "0.8.0"          # 它自己把 gpui-pre 钉在 =0.3.9
+gpui-kit = "~1.0.0"         # 只收 1.0.x 修复；它自己把官方 gpui 钉在 =0.3.0
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.41", features = ["bundled", "backup", "functions"] }
@@ -209,8 +209,8 @@ thiserror = "2"
 anyhow = "1"
 ```
 
-> 注意：`gpui-kit` 对 GPUI 的依赖是**精确版本**（`=0.3.9`）。不要手动 `cargo update` 到更新的
-> `gpui-pre`，否则组件层可能编译不过。升级 gpui-kit 时整体升级并跑 UI 测试。
+> 注意：`gpui-kit` 对 GPUI 的依赖是**精确版本**（`=0.3.0`）。不要手动 `cargo update` 到更新的
+> `gpui`，否则组件层可能编译不过。升级 gpui-kit 时整体升级并跑 UI 测试。
 
 ### 3.2 开发环境（Linux / Omarchy）
 
@@ -220,7 +220,7 @@ gpui-kit 官方脚本面向 Ubuntu 24.04；Arch 系（Omarchy）的近似依赖�
 sudo pacman -S --needed base-devel clang cmake fontconfig \
   wayland libxkbcommon libxkbcommon-x11 libx11 libxcb \
   vulkan-icd-loader vulkan-radeon   # NVIDIA 用 vulkan-nvidia
-rustup default stable                # 需要 >= 1.92
+rustup default stable                # 需要 >= 1.100
 ```
 
 - 必须在 **Wayland 或 X11 图形会话**里运行；纯 SSH 会打不开窗口。
@@ -821,7 +821,7 @@ pub struct ImageLoader {
 }
 ```
 
-> GPUI 的 `ImageSource` 具体变体以锁定的 `gpui-pre 0.3.9` 为准：可以用解码后的内存图像，
+> GPUI 的 `ImageSource` 具体变体以锁定的 `gpui 0.3.0` 为准：可以用解码后的内存图像，
 > 或注册 `AssetSource` 从磁盘按路径加载。**不要**把远程 URL 直接交给 `img()`，否则会绕过
 > 我们的认证与缓存。
 
@@ -1425,7 +1425,7 @@ async fn opening_an_article_marks_it_read(cx: &mut TestAppContext) {
 |---|---|---|
 | Tela 不开放 Bearer/设备流 | 只能用 Cookie 兼容模式 | 先做 A 方案；把 `Auth` 做成 trait，切换成本低 |
 | 协议变更（`MIN_CLIENT` 升级） | 客户端被 409 | `/client` 能力发现 + 启动时检查 + 自动更新 |
-| GPUI API 变动 | 编译失败 | 锁定 `gpui-kit 0.8.0`；UI 层薄封装；不追新 |
+| GPUI API 变动 | 编译失败 | 锁定 `gpui-kit 1.0.0`；UI 层薄封装；不追新 |
 | HTML 渲染保真度 | 排版错乱 | 白名单子集 + golden 截图 + 与 Web 对照 |
 | 中文/emoji 偏移错误 | 高亮错位 | UTF-16 换算单测；跨语言 fixture |
 | Linux 显卡/驱动问题 | 无法启动 | 文档写明 Vulkan 要求；提供 `--software` 诊断；错误页给出指引 |
@@ -1522,7 +1522,7 @@ fn main() {
                 cx,
                 |window, cx| cx.new(|cx| Shell::new(window, cx)),
             )
-            .expect("open window");
+            .detach_and_log_err(cx);
         });
 }
 ```

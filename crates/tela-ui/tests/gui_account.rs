@@ -6,10 +6,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use gpui::{
-    AppContext, Bounds, Entity, Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
-    px, size,
-};
+use gpui::{AppContext, Entity, Render, TestAppContext, Window, px, size};
 use tela_content::api::{ChapterRequest, ContentApi};
 use tela_content::mock::MockContentApi;
 use tela_proto::TelaError;
@@ -147,20 +144,15 @@ fn open_window<V: Render>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut Window, &mut gpui::App) -> Entity<V>,
 ) -> (gpui::AnyWindowHandle, Entity<V>) {
-    cx.update(|cx| {
-        gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds {
-                    origin: Point::default(),
-                    size: size(px(1100.), px(720.)),
-                })),
-                ..Default::default()
-            },
-            cx,
-            build,
-        )
-        .expect("open test window")
-    })
+    // Synchronous test window + Base Root, matching `gpui_kit::open_window`.
+    let mut content = None;
+    let build = |window: &mut Window, cx: &mut gpui::Context<gpui_kit::base::Root>| {
+        let view = build(window, cx);
+        content = Some(view.clone());
+        gpui_kit::base::Root::new(view, window, cx)
+    };
+    let window = cx.open_window(size(px(1100.), px(720.)), build);
+    (window.into(), content.expect("the window ran its builder"))
 }
 
 fn content() -> Arc<dyn ContentApi> {

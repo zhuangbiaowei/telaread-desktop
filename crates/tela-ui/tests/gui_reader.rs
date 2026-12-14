@@ -476,3 +476,74 @@ fn page_keys_scroll_instead_of_switching_paragraph_pages(cx: &mut TestAppContext
         "PageDown/PageUp 只滚动正文，不再切段落页"
     );
 }
+
+/// 一块正文里有两段「带内联图片」的段落时，gpui-kit 0.8（gpui-base 0.8.0）
+/// 会把这两个 `InlineFlow` 的布局缓存串在一起，`prepaint` 里索引越界直接 panic
+/// （`text/inline_flow.rs:481`）。gpui-kit 1.0 的 gpui-base 改为按段落的渲染状态
+/// 生成唯一 element id；这里用单个 `TextView` 渲染整块，守住不再回归。
+///
+/// 复现形状取自真实文章：引用块里两段都含 `<em><img></em>`（数学公式图片），
+/// 前一段 2 个 item、后一段 3 个 item，正好触发 `len is 2 but the index is 2`。
+#[gpui::test]
+fn multi_paragraph_block_renders_without_inline_flow_panic(cx: &mut TestAppContext) {
+    const PIXEL: &str =
+        "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+    struct OneChapter {
+        content: ContentObject,
+    }
+    impl ContentApi for OneChapter {
+        fn load_chapter(&self, _request: &ChapterRequest) -> Result<Chapter, TelaError> {
+            Ok(Chapter::new(
+                self.content.clone(),
+                TranslationView::NotAvailable,
+            ))
+        }
+    }
+
+    cx.update(gpui_kit::init);
+
+    let mut content = ContentObject::empty("11111111111111111111111111111111");
+    content.blocks = vec![
+        ContentBlock {
+            tag: "blockquote".to_string(),
+            html: format!(
+                "<blockquote>\
+                   <p data-tb=\"a\">alpha <em><img src=\"{PIXEL}\"></em></p>\
+                   <p data-tb=\"b\">beta <em><img src=\"{PIXEL}\"></em> gamma</p>\
+                 </blockquote>"
+            ),
+            leaves: vec!["a".to_string(), "b".to_string()],
+        },
+        ContentBlock {
+            tag: "p".to_string(),
+            html: "<p data-tb=\"c\">一段普通正文。</p>".to_string(),
+            leaves: vec!["c".to_string()],
+        },
+    ];
+
+    let data: Arc<dyn ShellData> = Arc::new(FakeData {
+        content_key: content.key.clone(),
+    });
+    let api: Arc<dyn ContentApi> = Arc::new(OneChapter { content });
+    let reader = cx.new(|cx| ReaderView::new(data, api, cx));
+
+    // Synchronous test window + Base Root, matching `gpui_kit::open_window`.
+    let window: gpui::AnyWindowHandle = cx
+        .open_window(gpui::size(gpui::px(900.), gpui::px(600.)), {
+            let reader = reader.clone();
+            move |window, cx| gpui_kit::base::Root::new(reader, window, cx)
+        })
+        .into();
+
+    reader.update(cx, |reader, cx| {
+        reader.select(42, "多段引用块".to_string(), None, cx);
+    });
+    cx.run_until_parked();
+
+    // 画出真实一帧：gpui-base 若再次串用 InlineFlow 布局缓存，这里会 panic。
+    cx.update_window(window, |_, window, cx| {
+        window.draw(cx).clear(cx);
+    })
+    .unwrap();
+}

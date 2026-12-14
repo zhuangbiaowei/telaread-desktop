@@ -329,7 +329,7 @@ fn draw_frame(cx: &mut HeadlessAppContext, window: gpui::AnyWindowHandle) {
 }
 
 /// 在无头窗口里按一个键并画一帧：列表滚动在 prepaint 里才写入 `ScrollHandle`。
-fn press_key(cx: &mut HeadlessAppContext, window: gpui::AnyWindowHandle, key: &str) {
+fn press_key(cx: &mut HeadlessAppContext, window: gpui::AnyWindowHandle, key: &'static str) {
     cx.update_window(window, |_, window, cx| {
         window.dispatch_keystroke(Keystroke::parse(key).expect("parse keystroke"), cx);
         window.draw(cx).clear(cx);

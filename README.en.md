@@ -4,7 +4,7 @@ A desktop reader for [Tela](https://telaread.com) (Rust + [GPUI Kit](https://git
 
 English | [简体中文](./README.md)
 
-> **Current status (v0.4.6)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
+> **Current status (v0.4.7)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
 > when a post changes on the web, the article that is open switches to the new `contentKey` after
 > sync, and bookmarked pages re-check for updates when opened (or immediately with `Shift+R`).
 > The interface has three built-in themes
@@ -107,14 +107,15 @@ side-by-side, `t`/`translation` translation, `q` quit.
 
 ## Build and test
 
-Prerequisites: Rust stable (verified locally with `rustc 1.98.1` / `cargo 1.98.1`; the workspace
-declares `rust-version = "1.92"`). `reqwest` uses rustls (aws-lc-rs), so the first build needs
+Prerequisites: Rust stable ≥ 1.100 (gpui-kit 1.0's macros use `str::trim_prefix`, stable only since
+1.100; verified locally with `rustc 1.100.1` / `cargo 1.100.1`; the workspace declares
+`rust-version = "1.100"`). `reqwest` uses rustls (aws-lc-rs), so the first build needs
 `cmake` and a C compiler; Linux also needs `pkg-config`.
 
 ```bash
 cargo build --workspace --locked                          # build
 cargo test --workspace --locked                           # all tests (including real API fixture contracts)
-cargo run -p tela-app -- --version                        # tela-app 0.4.6
+cargo run -p tela-app -- --version                        # tela-app 0.4.7
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -358,8 +359,8 @@ Releases are automated by [`release.yml`](./.github/workflows/release.yml):
 ```bash
 # after removing the v prefix, the tag must equal tela-app's version in Cargo.toml
 # the TELA_CLIENT_ID repository variable must be configured before building (release packages embed it)
-git tag -a v0.4.6 -m "Tela Desktop v0.4.6"
-git push origin v0.4.6
+git tag -a v0.4.7 -m "Tela Desktop v0.4.7"
+git push origin v0.4.7
 ```
 
 After pushing the tag:
@@ -377,8 +378,8 @@ After pushing the tag:
 Pre-releases use a hyphenated tag and are automatically marked as prerelease:
 
 ```bash
-git tag -a v0.4.6-rc.1 -m "Tela Desktop v0.4.6-rc.1"
-git push origin v0.4.6-rc.1
+git tag -a v0.4.7-rc.1 -m "Tela Desktop v0.4.7-rc.1"
+git push origin v0.4.7-rc.1
 ```
 
 ### Linux packages: tar.gz and AppImage
@@ -389,12 +390,12 @@ Both ship the same binaries (`tela-gui` + `tela-app`) and need the same system l
 ```bash
 # tar.gz: unpack and run
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.6-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.4.7-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage: a single file, just make it executable
-chmod +x tela-desktop-v0.4.6-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.6-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.4.7-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.4.7-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImages need FUSE2 to mount: `sudo pacman -S fuse2` on Arch,
@@ -463,7 +464,7 @@ There is no console output on startup; failures are logged to
 ## Research baseline
 
 - `hutusi/tela` @ `f57fa6f` (2026-10-25); API docs read in full on 2026-10-28
-- `longbridge/gpui-kit` @ `7b14e03` (`gpui-kit 0.8.0`, GPUI snapshot `gpui-pre 0.3.9`)
+- `longbridge/gpui-kit` @ `9c586e3` (`gpui-kit 1.0.0`, official GPUI `0.3.0`)
 
 ## Next steps
 
