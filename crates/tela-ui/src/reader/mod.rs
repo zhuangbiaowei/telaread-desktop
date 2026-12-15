@@ -10,6 +10,8 @@ pub mod document;
 pub mod page;
 pub mod session;
 
+use crate::i18n::t;
+
 pub use document::{ReaderDocument, ReaderParagraph, ReaderRow, html_to_text};
 pub use page::{PAGE_RULE, render_session};
 pub use session::{DEFAULT_PAGE_SIZE, EMPTY_HINT, ReaderSession, ReaderState};
@@ -42,9 +44,9 @@ impl ViewMode {
     /// 界面按钮文案。
     pub fn label(self) -> &'static str {
         match self {
-            Self::Original => "原文",
-            Self::Compare => "对照",
-            Self::Translation => "译文",
+            Self::Original => t("原文", "Original"),
+            Self::Compare => t("对照", "Compare"),
+            Self::Translation => t("译文", "Translation"),
         }
     }
 

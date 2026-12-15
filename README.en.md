@@ -4,9 +4,11 @@ A desktop reader for [Tela](https://telaread.com) (Rust + [GPUI Kit](https://git
 
 English | [简体中文](./README.md)
 
-> **Current status (v0.4.10)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
-> when a post changes on the web, the article that is open switches to the new `contentKey` after
-> sync, and bookmarked pages re-check for updates when opened (or immediately with `Shift+R`).
+> **Current status (v0.5.0)**: **Chinese/English interface selected automatically, web updates followed, themed UI, on top of the real API v1 foundation** —
+> the interface uses Chinese in Chinese locales and falls back to English elsewhere (override with `TELA_UI_LANG`),
+> and the default translation language follows the locale; when a post changes on the web, the article
+> that is open switches to the new `contentKey` after sync, and bookmarked pages re-check for updates
+> when opened (or immediately with `Shift+R`).
 > The interface has three built-in themes
 > (Catppuccin Mocha / Latte, Paper) plus local TOML themes (icons, fonts, colors and borders all
 > configurable), applied immediately and restored on next launch; underneath is the wired-up real
@@ -60,7 +62,8 @@ cargo run -p tela-app -- demo --chapter mock-long
 | `TELA_API_BASE_URL` | `https://api.telaread.com` | API base URL |
 | `TELA_AUTH_BASE_URL` | `https://telaread.com` | Authorization site |
 | `TELA_DB` | See below | SQLite path |
-| `TELA_LANG` | `zh-Hans` | Default translation language for the GUI wiring; the CLI uses the global `--lang` (defaults to `zh-Hans`) |
+| `TELA_UI_LANG` | Follows the system locale | Interface language override: `en` / `zh` / `zh-Hans` / `zh_CN` …; `auto` restores automatic selection |
+| `TELA_LANG` | Follows the system locale | Default translation language for the GUI: `zh-Hans` in Chinese locales (`zh-Hant` for traditional Chinese regions), `en` everywhere else; an explicit value wins. The CLI still uses its global `--lang` (default `zh-Hans`) |
 | `TELA_TOKEN_STORE` | `keyring` | `memory` / `ephemeral` are only for tests or temporary sessions; they expire on exit |
 | `TELA_DEMO` | (unset) | The GUI uses the real API (login mode) by default; `1`/`true`/`yes`/`on` enters demo mode |
 | `TELA_DEV_SEED` | (unset) | Whether demo wiring seeds demo data when the DB is empty; `0` disables it |
@@ -68,6 +71,23 @@ cargo run -p tela-app -- demo --chapter mock-long
 The default `TELA_DB` path is platform-specific: `$XDG_DATA_HOME/tela/tela.db` (when
 `XDG_DATA_HOME` is set); `%APPDATA%\tela\tela.db` on Windows; otherwise
 `$HOME/.local/share/tela/tela.db`.
+
+#### Interface language
+
+The GUI chooses its interface language from the system locale, in this order:
+`LC_ALL` → `LC_MESSAGES` → `LANG` → `LANGUAGE`:
+
+- `zh*` locales (for example `zh_CN.UTF-8`, `zh_TW.UTF-8`): Chinese interface
+  (Simplified Chinese strings); the default translation language is `zh-Hans`,
+  or `zh-Hant` for traditional Chinese regions;
+- any other language, `C` / `POSIX`, or none of these variables set: English
+  interface, with `en` as the default translation language.
+
+Set `TELA_UI_LANG` to force the interface language (`en`, `zh`, `zh-Hans`, `zh_CN`, …;
+`auto` restores automatic selection). `TELA_LANG` controls the translation language
+independently. The AppImage and macOS app follow the same rule.
+The terminal CLI (`tela-app`) still prints Chinese messages, though `--lang` selects
+the translation language.
 
 ## Terminal CLI
 
@@ -115,7 +135,7 @@ Prerequisites: Rust stable ≥ 1.100 (gpui-kit 1.0's macros use `str::trim_prefi
 ```bash
 cargo build --workspace --locked                          # build
 cargo test --workspace --locked                           # all tests (including real API fixture contracts)
-cargo run -p tela-app -- --version                        # tela-app 0.4.10
+cargo run -p tela-app -- --version                        # tela-app 0.5.0
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -359,8 +379,8 @@ Releases are automated by [`release.yml`](./.github/workflows/release.yml):
 ```bash
 # after removing the v prefix, the tag must equal tela-app's version in Cargo.toml
 # the TELA_CLIENT_ID repository variable must be configured before building (release packages embed it)
-git tag -a v0.4.10 -m "Tela Desktop v0.4.10"
-git push origin v0.4.10
+git tag -a v0.5.0 -m "Tela Desktop v0.5.0"
+git push origin v0.5.0
 ```
 
 After pushing the tag:
@@ -378,8 +398,8 @@ After pushing the tag:
 Pre-releases use a hyphenated tag and are automatically marked as prerelease:
 
 ```bash
-git tag -a v0.4.10-rc.1 -m "Tela Desktop v0.4.10-rc.1"
-git push origin v0.4.10-rc.1
+git tag -a v0.5.0-rc.1 -m "Tela Desktop v0.5.0-rc.1"
+git push origin v0.5.0-rc.1
 ```
 
 ### Linux packages: tar.gz and AppImage
@@ -392,12 +412,12 @@ built on Ubuntu 22.04 and therefore require glibc ≥ 2.35.
 ```bash
 # tar.gz: unpack and run
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage: a single file, just make it executable
-chmod +x tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImages need FUSE2 to mount: `sudo pacman -S fuse2` on Arch,

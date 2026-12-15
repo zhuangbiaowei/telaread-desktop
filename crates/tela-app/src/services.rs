@@ -73,7 +73,7 @@ pub const DEFAULT_CLIENT_ID: &str = match option_env!("TELA_CLIENT_ID") {
     None => "",
 };
 
-/// 默认译文语言（与 mock fixture 对齐）。
+/// CLI 的默认译文语言（与 mock fixture 对齐）；GUI 默认跟随系统区域设置。
 pub const DEFAULT_LANG: &str = "zh-Hans";
 
 /// 收藏时下载图片的总时间预算：超过先保存已拿到的图片，其余下次重新收藏时补齐。
@@ -132,9 +132,11 @@ pub struct AppConfig {
 impl AppConfig {
     /// 从环境变量装配。
     pub fn from_env() -> Self {
+        // GUI 默认译文语言跟随系统区域设置：中文环境 zh-Hans / zh-Hant，其他环境
+        // 回退英文；显式 `TELA_LANG` 仍然优先。CLI 在解析 `--lang` 后会覆盖它。
         let lang = env_string(ENV_LANG)
             .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| DEFAULT_LANG.to_string());
+            .unwrap_or_else(|| tela_ui::i18n::default_translation_lang().to_string());
         let seed_demo = match env_string(ENV_DEV_SEED).as_deref() {
             Some("0") => false,
             Some(_) => true,

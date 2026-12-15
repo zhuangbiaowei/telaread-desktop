@@ -49,7 +49,11 @@
 ### S1 关键行为
 
 - `AppConfig::from_env()`：`TELA_DB` > `$XDG_DATA_HOME/tela/tela.db` > `~/.local/share/tela/tela.db`；
-  `TELA_LANG` 默认 `zh-Hans`；`TELA_DEV_SEED=0` 可关闭演示数据。
+  GUI 的译文语言随系统区域设置（中文环境 `zh-Hans` / `zh-Hant`，其他环境 `en`），
+  显式 `TELA_LANG` 优先；`TELA_DEV_SEED=0` 可关闭演示数据。
+- 界面语言由 `tela-ui/src/i18n.rs` 按 `LC_ALL` → `LC_MESSAGES` → `LANG` → `LANGUAGE`
+  选择（中文环境中文，其他环境英文），`TELA_UI_LANG` 可覆盖；`tela_ui::i18n` 的
+  单元测试与 `tela-ui/tests/i18n.rs` 覆盖选择规则与英文文案。
 - `seed_demo()`：仅在 `subscriptions` 与 `articles` 都为空时写入，**不会 reset 用户已有库**。
   演示数据 = 2 个订阅 + 4 篇文章（正常 / 120 段长章节 / 无译文 / 已读）。
 - `chapter_request_for()` 把 wire 的 `c/<key>.json` 归一化成内容 API 需要的裸 key。

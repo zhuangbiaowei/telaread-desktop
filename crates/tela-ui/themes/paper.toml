@@ -2,7 +2,7 @@
 #
 # 演示主题可以同时改三组配置：书页图标、衬线正文、暖棕描边。
 
-name = "Paper 纸页"
+name = "Paper"
 appearance = "light"
 
 [icons]

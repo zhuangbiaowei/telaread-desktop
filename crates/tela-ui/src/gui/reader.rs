@@ -19,6 +19,7 @@ use tela_content::api::{ChapterRequest, ContentApi};
 use tela_content::model::TranslationAnswerStatus;
 
 use crate::gui::theme::{ActiveTelaTheme as _, hsla, icon_element};
+use crate::i18n::{current, t};
 use crate::reader::ViewMode;
 use crate::reader::document::{ReaderDocument, TranslationStatus, preformatted_text};
 use crate::reader::session::{ReaderSession, ReaderState};
@@ -592,7 +593,12 @@ impl ReaderView {
         };
         match tela_net::browser::open(&url) {
             Ok(()) => self.link_notice = None,
-            Err(error) => self.link_notice = Some(format!("打开原文失败：{error}")),
+            Err(error) => {
+                self.link_notice = Some(format!(
+                    "{}: {error}",
+                    t("打开原文失败", "Failed to open the original article")
+                ))
+            }
         }
         cx.notify();
     }
@@ -651,16 +657,30 @@ impl ReaderView {
         };
         let text = dialog.note.read(cx).value().trim().to_string();
         if text.chars().count() > tela_proto::MAX_RECOMMENDATION_NOTE {
-            self.recommend_error = Some(format!(
-                "推荐语最多 {} 字（当前 {} 字）",
-                tela_proto::MAX_RECOMMENDATION_NOTE,
-                text.chars().count()
-            ));
+            self.recommend_error = Some(if current().is_en() {
+                format!(
+                    "Recommendation notes can be up to {} characters (currently {}).",
+                    tela_proto::MAX_RECOMMENDATION_NOTE,
+                    text.chars().count()
+                )
+            } else {
+                format!(
+                    "推荐语最多 {} 字（当前 {} 字）",
+                    tela_proto::MAX_RECOMMENDATION_NOTE,
+                    text.chars().count()
+                )
+            });
             cx.notify();
             return;
         }
         let Some(service) = self.recommendations.clone() else {
-            self.recommend_error = Some("当前装配不支持推荐".to_string());
+            self.recommend_error = Some(
+                t(
+                    "当前装配不支持推荐",
+                    "Recommendations are not available in this build",
+                )
+                .to_string(),
+            );
             cx.notify();
             return;
         };
@@ -669,11 +689,14 @@ impl ReaderView {
             Ok(()) => {
                 self.close_recommend_dialog();
                 self.reload_recommendation();
-                self.recommend_notice = Some("已推荐。".to_string());
+                self.recommend_notice = Some(t("已推荐。", "Recommended.").to_string());
                 cx.emit(ReaderEvent::RecommendationChanged { article_id });
             }
             Err(error) => {
-                self.recommend_error = Some(format!("推荐失败：{error}"));
+                self.recommend_error = Some(format!(
+                    "{}: {error}",
+                    t("推荐失败", "Recommendation failed")
+                ));
             }
         }
         cx.notify();
@@ -685,7 +708,13 @@ impl ReaderView {
             return;
         };
         let Some(service) = self.recommendations.clone() else {
-            self.recommend_error = Some("当前装配不支持推荐".to_string());
+            self.recommend_error = Some(
+                t(
+                    "当前装配不支持推荐",
+                    "Recommendations are not available in this build",
+                )
+                .to_string(),
+            );
             cx.notify();
             return;
         };
@@ -693,11 +722,15 @@ impl ReaderView {
             Ok(()) => {
                 self.close_recommend_dialog();
                 self.reload_recommendation();
-                self.recommend_notice = Some("已取消推荐。".to_string());
+                self.recommend_notice =
+                    Some(t("已取消推荐。", "Recommendation withdrawn.").to_string());
                 cx.emit(ReaderEvent::RecommendationChanged { article_id });
             }
             Err(error) => {
-                self.recommend_error = Some(format!("取消推荐失败：{error}"));
+                self.recommend_error = Some(format!(
+                    "{}: {error}",
+                    t("取消推荐失败", "Failed to withdraw recommendation")
+                ));
             }
         }
         cx.notify();
@@ -808,9 +841,17 @@ impl ReaderView {
         let request = self.session.request().clone();
         let send_request = status == TranslationStatus::Missing;
         self.translation_notice = Some(if send_request {
-            "正在向服务端请求译文，完成前先显示原文…".to_string()
+            t(
+                "正在向服务端请求译文，完成前先显示原文…",
+                "Requesting a translation from the server; showing the original until it is ready…",
+            )
+            .to_string()
         } else {
-            "服务端正在翻译，先显示原文…".to_string()
+            t(
+                "服务端正在翻译，先显示原文…",
+                "The server is translating; showing the original for now…",
+            )
+            .to_string()
         });
         self.spawn_translation(article_id, request, key, send_request, cx);
         cx.notify();
@@ -852,7 +893,10 @@ impl ReaderView {
                                 cx,
                                 generation,
                                 article_id,
-                                "网络已断开，暂停检查译文；恢复后会自动继续。",
+                                t(
+                                    "网络已断开，暂停检查译文；恢复后会自动继续。",
+                                    "The network is offline; translation checks are paused and will resume automatically.",
+                                ),
                             );
                             offline_notified = true;
                         }
@@ -877,13 +921,19 @@ impl ReaderView {
                             TranslationAnswerStatus::Running | TranslationAnswerStatus::Waiting => {
                             }
                             TranslationAnswerStatus::Refused => {
-                                let notice = "今日翻译额度已用完，译文明天恢复；现在可以读原文。";
+                                let notice = t(
+                                    "今日翻译额度已用完，译文明天恢复；现在可以读原文。",
+                                    "Today's translation quota is used up; translations resume tomorrow. You can read the original now.",
+                                );
                                 set_translation_notice(&this, cx, generation, article_id, notice);
                                 return;
                             }
                             TranslationAnswerStatus::Unavailable
                             | TranslationAnswerStatus::Unknown => {
-                                let notice = "服务端没有提供这篇的翻译（作者关闭翻译或正文为空）。";
+                                let notice = t(
+                                    "服务端没有提供这篇的翻译（作者关闭翻译或正文为空）。",
+                                    "The server has no translation for this article (the author disabled translation or the body is empty).",
+                                );
                                 set_translation_notice(&this, cx, generation, article_id, notice);
                                 return;
                             }
@@ -894,7 +944,10 @@ impl ReaderView {
                                 request_sent = false;
                                 continue;
                             }
-                            let notice = format!("翻译请求失败：{error}");
+                            let notice = format!(
+                                "{}: {error}",
+                                t("翻译请求失败", "Translation request failed")
+                            );
                             set_translation_notice(&this, cx, generation, article_id, &notice);
                             return;
                         }
@@ -962,14 +1015,20 @@ impl ReaderView {
                 }
                 // `Ready` 但加载后仍没有译本对象：不再空转轮询，交给用户按 r 重试。
                 if !should_poll && missing {
-                    let notice = "译文请求已提交，服务端生成后可重新打开或按 r 重试。";
+                    let notice = t(
+                        "译文请求已提交，服务端生成后可重新打开或按 r 重试。",
+                        "Translation requested. Once the server finishes, reopen the article or press r to retry.",
+                    );
                     set_translation_notice(&this, cx, generation, article_id, notice);
                     return;
                 }
             }
 
             if should_poll {
-                let notice = "译文仍在生成中，可稍后按 r 重试。";
+                let notice = t(
+                    "译文仍在生成中，可稍后按 r 重试。",
+                    "The translation is still being generated; press r to retry later.",
+                );
                 set_translation_notice(&this, cx, generation, article_id, notice);
             }
         });
@@ -1048,31 +1107,40 @@ impl ReaderView {
                     div()
                         .text_lg()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("阅读"),
+                        .child(t("阅读", "Read")),
                 )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(hsla(colors.muted))
-                        .child("从中间列表选择一篇文章开始阅读"),
-                );
+                .child(div().text_xs().text_color(hsla(colors.muted)).child(t(
+                    "从中间列表选择一篇文章开始阅读",
+                    "Choose an article from the list to start reading",
+                )));
         }
 
-        let title = self.title.clone().unwrap_or_else(|| "阅读".to_string());
+        let title = self
+            .title
+            .clone()
+            .unwrap_or_else(|| t("阅读", "Reader").to_string());
         let total_paragraphs = self.session.total_paragraphs();
         // 正文一次渲染整篇，顶部不再出现页码：只留译文状态与段落总数。
         // 收藏的网页没有译文（本地抽取的正文就是原文），改为展示“收藏的网页”。
         let status_line = if self.bookmark_id.is_some() {
             let state = self.session.state().status_label();
             if total_paragraphs > 0 && self.session.state().is_ready() {
-                format!("收藏的网页 · 共 {total_paragraphs} 段")
+                if current().is_en() {
+                    format!("Bookmarked page · {total_paragraphs} paragraphs")
+                } else {
+                    format!("收藏的网页 · 共 {total_paragraphs} 段")
+                }
             } else {
                 state
             }
         } else {
             let status = self.session.state().status_label();
             if total_paragraphs > 0 {
-                format!("{status} · 共 {total_paragraphs} 段")
+                if current().is_en() {
+                    format!("{status} · {total_paragraphs} paragraphs")
+                } else {
+                    format!("{status} · 共 {total_paragraphs} 段")
+                }
             } else {
                 status
             }
@@ -1151,7 +1219,7 @@ impl ReaderView {
                                             h_flex()
                                                 .id("reader-open-original")
                                                 .role(Role::Button)
-                                                .aria_label("打开原文")
+                                                .aria_label(t("打开原文", "Open original"))
                                                 .px_2()
                                                 .py_1()
                                                 .gap_1()
@@ -1224,13 +1292,20 @@ impl ReaderView {
                     .text_xs()
                     .text_color(hsla(colors.muted))
                     .child(if self.reading_mode {
-                        "Ctrl+R 退出阅读模式 · o/c/t 视图 · ↑/↓ 逐行 · PgUp/PgDn 滚动"
+                        t(
+                            "Ctrl+R 退出阅读模式 · o/c/t 视图 · ↑/↓ 逐行 · PgUp/PgDn 滚动",
+                            "Ctrl+R exit reading mode · o/c/t view · ↑/↓ line · PgUp/PgDn scroll",
+                        )
                     } else if is_bookmark {
-                        "Ctrl+R 阅读模式 · Shift+R 检查更新 · Shift+B 继续收藏 · j/k 文章 · \
-                         ↑/↓ 逐行 · PgUp/PgDn 滚动"
+                        t(
+                            "Ctrl+R 阅读模式 · Shift+R 检查更新 · Shift+B 继续收藏 · j/k 文章 · ↑/↓ 逐行 · PgUp/PgDn 滚动",
+                            "Ctrl+R reading mode · Shift+R check for updates · Shift+B bookmark · j/k article · ↑/↓ line · PgUp/PgDn scroll",
+                        )
                     } else {
-                        "Ctrl+R 阅读模式 · o/c/t 视图 · j/k 文章 · Shift+j/k 博客 · \
-                         Shift+B 收藏网址 · Shift+R 刷新 · ↑/↓ 逐行 · PgUp/PgDn 滚动"
+                        t(
+                            "Ctrl+R 阅读模式 · o/c/t 视图 · j/k 文章 · Shift+j/k 博客 · Shift+B 收藏网址 · Shift+R 刷新 · ↑/↓ 逐行 · PgUp/PgDn 滚动",
+                            "Ctrl+R reading mode · o/c/t view · j/k article · Shift+j/k subscription · Shift+B bookmark URL · Shift+R refresh · ↑/↓ line · PgUp/PgDn scroll",
+                        )
                     }),
             )
     }
@@ -1239,14 +1314,18 @@ impl ReaderView {
     fn recommend_button(&self, theme: &TelaTheme, cx: &mut Context<Self>) -> AnyElement {
         let colors = &theme.colors;
         let recommended = self.recommendation.is_some();
-        let label = if recommended { "已推荐" } else { "推荐" };
+        let label = if recommended {
+            t("已推荐", "Recommended")
+        } else {
+            t("推荐", "Recommend")
+        };
         h_flex()
             .id("reader-recommend")
             .role(Role::Button)
             .aria_label(if recommended {
-                "修改或取消推荐"
+                t("修改或取消推荐", "Edit or withdraw recommendation")
             } else {
-                "推荐这篇文章"
+                t("推荐这篇文章", "Recommend this article")
             })
             .px_3()
             .py_1()
@@ -1293,17 +1372,35 @@ impl ReaderView {
     fn body(&self, viewport_width: Pixels, cx: &mut Context<Self>) -> Div {
         let theme = cx.tela_theme();
         if !self.has_selection() {
-            return self.centered_note("选择一篇文章开始阅读", "左侧选订阅，中间选文章。", &theme);
+            return self.centered_note(
+                t("选择一篇文章开始阅读", "Choose an article to start reading"),
+                t(
+                    "左侧选订阅，中间选文章。",
+                    "Pick a subscription on the left, then an article in the middle.",
+                ),
+                &theme,
+            );
         }
         match self.session.state() {
-            ReaderState::Loading => self.centered_note("加载中…", "正在取回正文与译文。", &theme),
+            ReaderState::Loading => self.centered_note(
+                t("加载中…", "Loading…"),
+                t("正在取回正文与译文。", "Fetching the text and translation."),
+                &theme,
+            ),
             ReaderState::Empty => self.centered_note(
-                "本章没有正文",
-                "服务端返回了空章节，这不是错误；可以换一篇文章。",
+                t("本章没有正文", "This chapter has no content"),
+                t(
+                    "服务端返回了空章节，这不是错误；可以换一篇文章。",
+                    "The server returned an empty chapter. This is not an error; try another article.",
+                ),
                 &theme,
             ),
             ReaderState::Failed { message, retries } => {
-                let detail = format!("{message}（已重试 {retries} 次）");
+                let detail = if current().is_en() {
+                    format!("{message} (retried {retries} times)")
+                } else {
+                    format!("{message}（已重试 {retries} 次）")
+                };
                 self.error_body(&detail, &theme, cx)
             }
             ReaderState::Ready(_) => self.ready_body(viewport_width, &theme),
@@ -1338,7 +1435,10 @@ impl ReaderView {
                 div()
                     .text_sm()
                     .text_color(hsla(theme.colors.muted))
-                    .child("这篇文章没有可显示的段落。"),
+                    .child(t(
+                        "这篇文章没有可显示的段落。",
+                        "This article has no paragraphs to display.",
+                    )),
             );
         } else {
             column = column.child(self.column_header(mode, theme));
@@ -1357,7 +1457,7 @@ impl ReaderView {
                     .text_xs()
                     .text_center()
                     .text_color(hsla(theme.colors.muted))
-                    .child("— 全文完 —"),
+                    .child(t("— 全文完 —", "— End of article —")),
             );
         }
         v_flex().flex_1().min_h_0().child(list.child(column))
@@ -1370,14 +1470,22 @@ impl ReaderView {
         };
         // 本地收藏的网页可能没有声明语言：只显示「原文」，不留一个空的「· 」。
         let original = if doc.source_lang.trim().is_empty() {
-            "原文".to_string()
+            t("原文", "Original").to_string()
         } else {
-            format!("原文 · {}", language_label(&doc.source_lang))
+            format!(
+                "{} · {}",
+                t("原文", "Original"),
+                language_label(&doc.source_lang)
+            )
         };
         let translated = if doc.lang.trim().is_empty() {
-            "译文".to_string()
+            t("译文", "Translation").to_string()
         } else {
-            format!("译文 · {}", language_label(&doc.lang))
+            format!(
+                "{} · {}",
+                t("译文", "Translation"),
+                language_label(&doc.lang)
+            )
         };
 
         let label = |text: String| {
@@ -1566,7 +1674,7 @@ impl ReaderView {
         let cancel = div()
             .id("reader-recommend-cancel")
             .role(Role::Button)
-            .aria_label("取消")
+            .aria_label(t("取消", "Cancel"))
             .px_3()
             .py_2()
             .rounded_full()
@@ -1584,12 +1692,16 @@ impl ReaderView {
                 this.close_recommend_dialog();
                 cx.notify();
             }))
-            .child("取消");
+            .child(t("取消", "Cancel"));
 
         let submit = h_flex()
             .id("reader-recommend-submit")
             .role(Role::Button)
-            .aria_label(if editing { "保存推荐" } else { "推荐" })
+            .aria_label(if editing {
+                t("保存推荐", "Save recommendation")
+            } else {
+                t("推荐", "Recommend")
+            })
             .px_4()
             .py_2()
             .gap_1()
@@ -1607,12 +1719,16 @@ impl ReaderView {
                 hsla(colors.on_accent),
                 px(12.),
             ))
-            .child(if editing { "保存" } else { "推荐" });
+            .child(if editing {
+                t("保存", "Save")
+            } else {
+                t("推荐", "Recommend")
+            });
 
         let unrecommend = h_flex()
             .id("reader-recommend-unrecommend")
             .role(Role::Button)
-            .aria_label("取消推荐")
+            .aria_label(t("取消推荐", "Withdraw recommendation"))
             .px_3()
             .py_2()
             .gap_1()
@@ -1632,7 +1748,7 @@ impl ReaderView {
                 hsla(colors.danger),
                 px(12.),
             ))
-            .child("取消推荐");
+            .child(t("取消推荐", "Withdraw recommendation"));
 
         let close_this = cx.entity().downgrade();
         let submit_this = cx.entity().downgrade();
@@ -1656,9 +1772,9 @@ impl ReaderView {
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(if editing {
-                        "编辑推荐"
+                        t("编辑推荐", "Edit recommendation")
                     } else {
-                        "推荐给你的读者"
+                        t("推荐给你的读者", "Recommend to your readers")
                     }),
             )
             .child(
@@ -1666,7 +1782,10 @@ impl ReaderView {
                     .mt_1()
                     .text_xs()
                     .text_color(hsla(colors.muted))
-                    .child("推荐语会显示在你的个人页，作者也能看到；可以留空。"),
+                    .child(t(
+                        "推荐语会显示在你的个人页，作者也能看到；可以留空。",
+                        "The note appears on your profile and the author can see it. It can be left empty.",
+                    )),
             )
             .child(div().mt_3().child(textarea))
             .when_some(error, |element, error| {
@@ -1683,7 +1802,14 @@ impl ReaderView {
                     .mt_2()
                     .text_xs()
                     .text_color(hsla(colors.muted))
-                    .child(format!("最多 {} 字", tela_proto::MAX_RECOMMENDATION_NOTE)),
+                    .child(if current().is_en() {
+                        format!(
+                            "Up to {} characters",
+                            tela_proto::MAX_RECOMMENDATION_NOTE
+                        )
+                    } else {
+                        format!("最多 {} 字", tela_proto::MAX_RECOMMENDATION_NOTE)
+                    }),
             )
             .child(
                 h_flex()
@@ -1760,7 +1886,7 @@ impl ReaderView {
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(hsla(theme.colors.danger))
-                    .child("正文加载失败"),
+                    .child(t("正文加载失败", "Failed to load the article")),
             )
             .child(
                 div()
@@ -1772,7 +1898,7 @@ impl ReaderView {
                 h_flex()
                     .id("reader-retry")
                     .role(Role::Button)
-                    .aria_label("重试")
+                    .aria_label(t("重试", "Retry"))
                     .px_3()
                     .py_2()
                     .gap_1()
@@ -1789,7 +1915,7 @@ impl ReaderView {
                         hsla(theme.colors.on_accent),
                         px(12.),
                     ))
-                    .child("重试"),
+                    .child(t("重试", "Retry")),
             )
     }
 }
@@ -1935,10 +2061,22 @@ fn same_language(source: &str, target: &str) -> bool {
 /// 译文状态 → 顶部提示。
 fn translation_notice_for(status: TranslationStatus) -> String {
     match status {
-        TranslationStatus::Complete => "译文已就绪。".to_string(),
-        TranslationStatus::Partial => "译文部分缺失；未翻译段落显示原文。".to_string(),
-        TranslationStatus::Pending => "服务端正在翻译，先显示原文…".to_string(),
-        TranslationStatus::Missing => "本章暂无译文，已显示原文。".to_string(),
+        TranslationStatus::Complete => t("译文已就绪。", "Translation ready.").to_string(),
+        TranslationStatus::Partial => t(
+            "译文部分缺失；未翻译段落显示原文。",
+            "Translation incomplete; untranslated paragraphs show the original.",
+        )
+        .to_string(),
+        TranslationStatus::Pending => t(
+            "服务端正在翻译，先显示原文…",
+            "The server is translating; showing the original for now…",
+        )
+        .to_string(),
+        TranslationStatus::Missing => t(
+            "本章暂无译文，已显示原文。",
+            "No translation for this chapter; showing the original.",
+        )
+        .to_string(),
     }
 }
 

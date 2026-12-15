@@ -10,6 +10,8 @@
 use tela_content::api::ChapterRequest;
 use tela_proto::TelaError;
 
+use crate::i18n::{current, t};
+
 /// 左侧订阅列表的一项。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedItem {
@@ -116,7 +118,11 @@ impl BookmarkItem {
     pub fn meta_label(&self) -> String {
         let mut label = format!("{} · {}", self.site_label(), self.created_label());
         if self.image_count > 0 {
-            label.push_str(&format!(" · {} 张图", self.image_count));
+            if current().is_en() {
+                label.push_str(&format!(" · {} images", self.image_count));
+            } else {
+                label.push_str(&format!(" · {} 张图", self.image_count));
+            }
         }
         label
     }
@@ -208,7 +214,11 @@ pub trait ShellData: Send + Sync {
         Err(TelaError::Content {
             article: bookmark_id,
             content_key: String::new(),
-            detail: "当前装配没有本地网页收藏".to_string(),
+            detail: t(
+                "当前装配没有本地网页收藏",
+                "This build has no local web bookmarks",
+            )
+            .to_string(),
         })
     }
 }
@@ -293,17 +303,21 @@ impl OfflineCacheProgress {
     pub fn button_label(&self) -> String {
         if !self.finished {
             if self.total == 0 {
-                return "缓存中…".to_string();
+                return t("缓存中…", "Caching…").to_string();
             }
             return format!("{}/{}", self.done, self.total);
         }
         if self.failed > 0 || self.images_failed > 0 {
-            return "重试".to_string();
+            return t("重试", "Retry").to_string();
         }
         if self.pending > 0 {
-            return format!("待续 {}", self.pending);
+            return if current().is_en() {
+                format!("Resume {}", self.pending)
+            } else {
+                format!("待续 {}", self.pending)
+            };
         }
-        "已缓存".to_string()
+        t("已缓存", "Cached").to_string()
     }
 }
 
@@ -333,6 +347,28 @@ pub struct OfflineCacheReport {
 impl OfflineCacheReport {
     /// 状态栏/提示里的一句话总结。
     pub fn summary(&self) -> String {
+        if current().is_en() {
+            let mut summary = format!(
+                "Articles: {} · originals cached: {} · translations cached: {}",
+                self.total, self.originals_cached, self.translations_cached
+            );
+            if self.images_cached > 0 {
+                summary.push_str(&format!(" · images cached: {}", self.images_cached));
+            }
+            if self.skipped > 0 {
+                summary.push_str(&format!(" · already cached: {}", self.skipped));
+            }
+            if self.pending > 0 {
+                summary.push_str(&format!(" · translations pending: {}", self.pending));
+            }
+            if self.failed > 0 {
+                summary.push_str(&format!(" · failed: {}", self.failed));
+            }
+            if self.images_failed > 0 {
+                summary.push_str(&format!(" · images failed: {}", self.images_failed));
+            }
+            return summary;
+        }
         let mut summary = format!(
             "共 {} 篇：新缓存原文 {} 篇、译文 {} 篇",
             self.total, self.originals_cached, self.translations_cached
@@ -673,6 +709,24 @@ impl ShellViewModel {
 
     /// 顶部状态栏文案。
     pub fn status_line(&self) -> String {
+        if current().is_en() {
+            if self.section == ShellSection::Recommendations {
+                return format!("My Recommendations · {}", self.recommendations.len());
+            }
+            if self.section == ShellSection::Bookmarks {
+                return format!("My Bookmarks · {}", self.bookmarks.len());
+            }
+            if let Some(error) = &self.feeds_error {
+                return format!("Failed to load subscriptions: {error}");
+            }
+            return match self.selected_feed_item() {
+                Some(feed) => format!(
+                    "{} · {} articles · {} unread",
+                    feed.title, feed.article_count, feed.unread
+                ),
+                None => "No subscriptions yet".to_string(),
+            };
+        }
         if self.section == ShellSection::Recommendations {
             return format!("我的推荐 · {} 篇", self.recommendations.len());
         }

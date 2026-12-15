@@ -13,6 +13,7 @@ use std::sync::Arc;
 use tela_content::api::ContentApi;
 
 use crate::account::AccountService;
+use crate::i18n::{self, t};
 use crate::shell::{BookmarkService, OfflineCacheService, RecommendationService, ShellData};
 use crate::theme::{ThemeCatalog, ThemePaths};
 
@@ -153,7 +154,7 @@ impl Render for BootView {
                     .test_support()
                     .text_sm()
                     .text_color(rgb(0xa6adc8))
-                    .child("GPUI 宿主已启动"),
+                    .child(t("GPUI 宿主已启动", "GPUI host ready")),
             )
     }
 }
@@ -181,6 +182,8 @@ fn window_options(cx: &App) -> WindowOptions {
 /// 关闭最后一个窗口即退出应用；这是桌面应用的标准生命周期，
 /// 避免“窗口关了但进程还挂在后台”。
 pub fn run(app: GuiApp) {
+    // 界面语言只在这里决定一次：中文环境中文，其他环境回退英文。
+    i18n::init_from_env();
     let data = app.data;
     let content = app.content;
     let accounts = app.accounts;
@@ -226,6 +229,7 @@ pub fn run(app: GuiApp) {
 /// 保留它作为无业务依赖的最小回归点，便于把「窗口起不来」与
 /// 「业务视图画错」两类故障分开定位。
 pub fn run_demo() {
+    i18n::init_from_env();
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx: &mut App| {

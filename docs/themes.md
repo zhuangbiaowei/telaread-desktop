@@ -18,7 +18,7 @@ Tela 的主题是一组**本机界面配置**：图标、字体与颜色、边�
 |---|---|---|---|
 | `catppuccin-mocha` | Catppuccin Mocha | 深色 | 默认主题，与旧版界面配色一致 |
 | `catppuccin-latte` | Catppuccin Latte | 浅色 | Catppuccin 的浅色变体 |
-| `paper` | Paper 纸页 | 浅色 | 暖色纸页 + 衬线正文 + 书页图标，演示三组配置一起换 |
+| `paper` | Paper | 浅色 | 暖色纸页 + 衬线正文 + 书页图标，演示三组配置一起换 |
 
 主题 id 取文件名（不含 `.toml`）；与内置主题同 id 时会覆盖内置的那一份，
 方便在现有主题上只改几项。

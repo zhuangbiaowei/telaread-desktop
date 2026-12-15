@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use crate::gui::theme::{ActiveTelaTheme as _, hsla, icon_element};
+use crate::i18n::t;
 use crate::shell::{BookmarkItem, BookmarkService};
 
 use gpui_kit::base::input::{InputEditorStyle, InputState};
@@ -101,12 +102,18 @@ impl BookmarkDialogView {
         }
         let url = self.url.read(cx).value().trim().to_string();
         if url.is_empty() {
-            self.error = Some("请输入要收藏的网址".to_string());
+            self.error = Some(t("请输入要收藏的网址", "Enter a URL to bookmark").to_string());
             cx.notify();
             return;
         }
         let Some(service) = self.service.clone() else {
-            self.error = Some("当前装配不支持收藏".to_string());
+            self.error = Some(
+                t(
+                    "当前装配不支持收藏",
+                    "Bookmarking is not available in this build",
+                )
+                .to_string(),
+            );
             cx.notify();
             return;
         };
@@ -126,7 +133,8 @@ impl BookmarkDialogView {
                 match result {
                     Ok(item) => cx.emit(BookmarkDialogEvent::Saved(item)),
                     Err(error) => {
-                        dialog.error = Some(format!("收藏失败：{error}"));
+                        dialog.error =
+                            Some(format!("{}: {error}", t("收藏失败", "Bookmark failed")));
                         cx.notify();
                     }
                 }
@@ -163,7 +171,7 @@ impl BookmarkDialogView {
         let cancel = div()
             .id("bookmark-cancel")
             .role(Role::Button)
-            .aria_label("取消收藏")
+            .aria_label(t("取消收藏", "Cancel bookmarking"))
             .px_3()
             .py_2()
             .rounded_full()
@@ -181,12 +189,12 @@ impl BookmarkDialogView {
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
             })
-            .child("取消");
+            .child(t("取消", "Cancel"));
 
         let submit = h_flex()
             .id("bookmark-submit")
             .role(Role::Button)
-            .aria_label("下载并收藏")
+            .aria_label(t("下载并收藏", "Download and bookmark"))
             .px_4()
             .py_2()
             .gap_1()
@@ -207,7 +215,11 @@ impl BookmarkDialogView {
                 hsla(if busy { colors.muted } else { colors.on_accent }),
                 px(12.),
             ))
-            .child(if busy { "正在下载…" } else { "收藏" });
+            .child(if busy {
+                t("正在下载…", "Downloading…")
+            } else {
+                t("收藏", "Bookmark")
+            });
 
         let close_this = cx.entity().downgrade();
         let submit_this = cx.entity().downgrade();
@@ -230,17 +242,17 @@ impl BookmarkDialogView {
                 DialogTitle::new()
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("收藏网页"),
+                    .child(t("收藏网页", "Bookmark a web page")),
             )
             .child(
                 DialogDescription::new()
                     .mt_1()
                     .text_xs()
                     .text_color(hsla(colors.muted))
-                    .child(
-                        "输入一个网址（Shift+B 打开），Tela 会下载页面正文、标题和图片，\
-                         保存到左侧「我的收藏」，断网也能读。",
-                    ),
+                    .child(t(
+                        "输入一个网址（Shift+B 打开），Tela 会下载页面正文、标题和图片，保存到左侧「我的收藏」，断网也能读。",
+                        "Enter a URL (Shift+B opens this dialog). Tela downloads the page text, title and images and saves it under My Bookmarks for offline reading.",
+                    )),
             )
             .child(div().mt_3().child(input))
             .when_some(error, |element, error| {
@@ -258,7 +270,10 @@ impl BookmarkDialogView {
                         .mt_2()
                         .text_xs()
                         .text_color(hsla(colors.warning))
-                        .child("正在下载页面与图片，请稍候…（大图较多的页面需要几秒）"),
+                        .child(t(
+                            "正在下载页面与图片，请稍候…（大图较多的页面需要几秒）",
+                            "Downloading the page and images… (pages with large images may take a few seconds)",
+                        )),
                 )
             })
             .child(
@@ -270,7 +285,7 @@ impl BookmarkDialogView {
                         div()
                             .text_xs()
                             .text_color(hsla(colors.muted))
-                            .child("Esc 取消 · Enter 收藏"),
+                            .child(t("Esc 取消 · Enter 收藏", "Esc cancel · Enter bookmark")),
                     )
                     .child(h_flex().gap_2().child(cancel).child(submit)),
             );

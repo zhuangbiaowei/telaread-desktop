@@ -24,6 +24,8 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::i18n::{current, t};
+
 /// 覆盖主题目录（`TELA_THEMES_DIR`）。
 pub const ENV_THEMES_DIR: &str = "TELA_THEMES_DIR";
 /// 临时覆盖当前主题（`TELA_THEME`），不写回 `ui.toml`。
@@ -64,10 +66,14 @@ impl ThemeColor {
     pub fn parse(input: &str) -> Result<Self, String> {
         let text = input.trim().trim_start_matches('#');
         if !matches!(text.len(), 6 | 8) || !text.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Err(format!("颜色格式应为 #RRGGBB 或 #RRGGBBAA，收到 {input:?}"));
+            let message = t(
+                "颜色格式应为 #RRGGBB 或 #RRGGBBAA，收到",
+                "Color must be #RRGGBB or #RRGGBBAA, got",
+            );
+            return Err(format!("{message} {input:?}"));
         }
-        let mut value =
-            u32::from_str_radix(text, 16).map_err(|_| format!("无法解析颜色 {input:?}"))?;
+        let mut value = u32::from_str_radix(text, 16)
+            .map_err(|_| format!("{} {input:?}", t("无法解析颜色", "Cannot parse color")))?;
         if text.len() == 6 {
             // 六位是常见的「不带透明度」写法；补成不透明。
             value = (value << 8) | 0xff;
@@ -131,11 +137,11 @@ pub enum Appearance {
 }
 
 impl Appearance {
-    /// 中文标签（主题选择器与文档用）。
-    pub const fn label(self) -> &'static str {
+    /// 界面标签（主题选择器与文档用）。
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Dark => "深色",
-            Self::Light => "浅色",
+            Self::Dark => t("深色", "Dark"),
+            Self::Light => t("浅色", "Light"),
         }
     }
 
@@ -358,11 +364,11 @@ pub enum ThemeSource {
 }
 
 impl ThemeSource {
-    /// 中文标签。
-    pub const fn label(&self) -> &'static str {
+    /// 界面标签。
+    pub fn label(&self) -> &'static str {
         match self {
-            Self::Builtin => "内置",
-            Self::File(_) => "本机",
+            Self::Builtin => t("内置", "Built-in"),
+            Self::File(_) => t("本机", "Local"),
         }
     }
 
@@ -405,7 +411,7 @@ pub struct TelaTheme {
 }
 
 fn default_name() -> String {
-    "未命名主题".to_string()
+    t("未命名主题", "Untitled theme").to_string()
 }
 
 impl Default for TelaTheme {
@@ -424,7 +430,7 @@ impl TelaTheme {
         let mut theme: Self = toml::from_str(text).map_err(|error| {
             ThemeError::new(
                 source.path().map(Path::to_path_buf),
-                format!("主题格式有误：{error}"),
+                format!("{}: {error}", t("主题格式有误", "Invalid theme format")),
             )
         })?;
         theme.id = id.into();
@@ -434,10 +440,12 @@ impl TelaTheme {
         theme.source = source;
         theme.typography.normalize();
         theme.validate().map_err(|message| {
-            ThemeError::new(
-                theme.source.path().map(Path::to_path_buf),
-                format!("主题「{}」{message}", theme.name),
-            )
+            let message = if current().is_en() {
+                format!("Theme \"{}\": {message}", theme.name)
+            } else {
+                format!("主题「{}」{message}", theme.name)
+            };
+            ThemeError::new(theme.source.path().map(Path::to_path_buf), message)
         })?;
         Ok(theme)
     }
@@ -446,30 +454,52 @@ impl TelaTheme {
     fn validate(&self) -> Result<(), String> {
         let typography = &self.typography;
         if !typography.body_size.is_finite() || !(10.0..=32.0).contains(&typography.body_size) {
-            return Err(format!(
-                "的正文字号 {} 超出范围（10–32 px）",
-                typography.body_size
-            ));
+            return Err(if current().is_en() {
+                format!(
+                    "body size {} is out of range (10–32 px)",
+                    typography.body_size
+                )
+            } else {
+                format!("的正文字号 {} 超出范围（10–32 px）", typography.body_size)
+            });
         }
         if !typography.line_height.is_finite() || !(1.0..=3.0).contains(&typography.line_height) {
-            return Err(format!(
-                "的行高 {} 超出范围（1.0–3.0）",
-                typography.line_height
-            ));
+            return Err(if current().is_en() {
+                format!(
+                    "line height {} is out of range (1.0–3.0)",
+                    typography.line_height
+                )
+            } else {
+                format!("的行高 {} 超出范围（1.0–3.0）", typography.line_height)
+            });
         }
         if !typography.paragraph_gap.is_finite() || !(0.0..=3.0).contains(&typography.paragraph_gap)
         {
-            return Err(format!(
-                "的段落间距 {} 超出范围（0–3 rem）",
-                typography.paragraph_gap
-            ));
+            return Err(if current().is_en() {
+                format!(
+                    "paragraph gap {} is out of range (0–3 rem)",
+                    typography.paragraph_gap
+                )
+            } else {
+                format!(
+                    "的段落间距 {} 超出范围（0–3 rem）",
+                    typography.paragraph_gap
+                )
+            });
         }
         if !typography.heading_scale.is_finite() || !(0.8..=1.6).contains(&typography.heading_scale)
         {
-            return Err(format!(
-                "的标题缩放 {} 超出范围（0.8–1.6）",
-                typography.heading_scale
-            ));
+            return Err(if current().is_en() {
+                format!(
+                    "heading scale {} is out of range (0.8–1.6)",
+                    typography.heading_scale
+                )
+            } else {
+                format!(
+                    "的标题缩放 {} 超出范围（0.8–1.6）",
+                    typography.heading_scale
+                )
+            });
         }
         Ok(())
     }
@@ -562,7 +592,7 @@ impl ThemeError {
 impl fmt::Display for ThemeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.path {
-            Some(path) => write!(f, "{}：{}", path.display(), self.message),
+            Some(path) => write!(f, "{}: {}", path.display(), self.message),
             None => f.write_str(&self.message),
         }
     }
@@ -590,10 +620,12 @@ impl ThemeCatalog {
         let active = match requested_theme(paths, &mut issues) {
             Some(id) if themes.iter().any(|theme| theme.id == id) => id,
             Some(id) => {
-                issues.push(ThemeError::new(
-                    paths.settings_path.clone(),
-                    format!("找不到主题「{id}」，已使用默认主题"),
-                ));
+                let message = if current().is_en() {
+                    format!("Theme \"{id}\" was not found; using the default theme")
+                } else {
+                    format!("找不到主题「{id}」，已使用默认主题")
+                };
+                issues.push(ThemeError::new(paths.settings_path.clone(), message));
                 fallback_theme_id(&themes)
             }
             None => fallback_theme_id(&themes),
@@ -676,11 +708,18 @@ impl ThemeCatalog {
         let contents = toml::to_string(&UiSettings {
             theme: Some(self.active.clone()),
         })
-        .map_err(|error| io::Error::other(format!("无法序列化界面设置：{error}")))?;
-        write_atomic(
-            path,
-            format!("# Tela 界面设置（本机保存，不参与同步）\n{contents}"),
-        )
+        .map_err(|error| {
+            io::Error::other(format!(
+                "{}: {error}",
+                t("无法序列化界面设置", "Could not serialize UI settings")
+            ))
+        })?;
+        let header = if current().is_en() {
+            "# Tela UI settings (stored locally, not synced)\n"
+        } else {
+            "# Tela 界面设置（本机保存，不参与同步）\n"
+        };
+        write_atomic(path, format!("{header}{contents}"))
     }
 }
 
@@ -700,7 +739,10 @@ fn scan_themes(paths: &ThemePaths, issues: &mut Vec<ThemeError>) -> Vec<TelaThem
     if let Err(error) = fs::create_dir_all(dir) {
         issues.push(ThemeError::new(
             Some(dir.clone()),
-            format!("无法创建主题目录：{error}"),
+            format!(
+                "{}: {error}",
+                t("无法创建主题目录", "Could not create the theme directory")
+            ),
         ));
         return themes;
     }
@@ -710,7 +752,10 @@ fn scan_themes(paths: &ThemePaths, issues: &mut Vec<ThemeError>) -> Vec<TelaThem
             Err(error) => {
                 issues.push(ThemeError::new(
                     Some(path.clone()),
-                    format!("无法读取主题文件：{error}"),
+                    format!(
+                        "{}: {error}",
+                        t("无法读取主题文件", "Could not read the theme file")
+                    ),
                 ));
                 continue;
             }
@@ -718,7 +763,11 @@ fn scan_themes(paths: &ThemePaths, issues: &mut Vec<ThemeError>) -> Vec<TelaThem
         let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) else {
             issues.push(ThemeError::new(
                 Some(path.clone()),
-                "主题文件名不是有效的 UTF-8".to_string(),
+                t(
+                    "主题文件名不是有效的 UTF-8",
+                    "The theme filename is not valid UTF-8",
+                )
+                .to_string(),
             ));
             continue;
         };
@@ -741,7 +790,10 @@ fn theme_files(dir: &Path, issues: &mut Vec<ThemeError>) -> Vec<PathBuf> {
         Err(error) => {
             issues.push(ThemeError::new(
                 Some(dir.to_path_buf()),
-                format!("无法读取主题目录：{error}"),
+                format!(
+                    "{}: {error}",
+                    t("无法读取主题目录", "Could not read the theme directory")
+                ),
             ));
             return Vec::new();
         }
@@ -776,7 +828,10 @@ fn requested_theme(paths: &ThemePaths, issues: &mut Vec<ThemeError>) -> Option<S
         Err(error) => {
             issues.push(ThemeError::new(
                 Some(path.clone()),
-                format!("无法读取界面设置：{error}"),
+                format!(
+                    "{}: {error}",
+                    t("无法读取界面设置", "Could not read UI settings")
+                ),
             ));
             return None;
         }
@@ -786,7 +841,10 @@ fn requested_theme(paths: &ThemePaths, issues: &mut Vec<ThemeError>) -> Option<S
         Err(error) => {
             issues.push(ThemeError::new(
                 Some(path.clone()),
-                format!("界面设置格式有误：{error}"),
+                format!(
+                    "{}: {error}",
+                    t("界面设置格式有误", "Invalid UI settings format")
+                ),
             ));
             None
         }

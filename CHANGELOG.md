@@ -3,6 +3,22 @@
 本项目的版本发布见 [GitHub Releases](https://github.com/zhuangbiaowei/telaread-desktop/releases)。
 下面按版本记录桌面端的主要变化；更细的提交历史见 `git log`。
 
+## v0.5.0 — 2026-12-15
+
+**界面跟随系统语言（中文 / 英文）**：非中文环境下默认英文，中文环境保持中文。
+
+- GUI 的全部界面文案（外壳、阅读面板、推荐与收藏弹窗、空态/错误态、主题选择器、
+  账号状态与操作提示）现在都有英文版本。语言在启动时根据
+  `LC_ALL` → `LC_MESSAGES` → `LANG` → `LANGUAGE` 自动选择：`zh*` 用中文，
+  其他语言、`C` / `POSIX` 或未设置时回退英文。`TELA_UI_LANG` 可以显式覆盖
+  （`en` / `zh` / `zh-Hans` / `zh_CN` …；`auto` 恢复自动选择）。
+- GUI 的默认译文语言也跟随区域设置：中文环境 `zh-Hans`（繁体区域 `zh-Hant`），
+  其他环境 `en`；显式 `TELA_LANG` 仍然优先。CLI 的 `--lang` 默认值不变。
+- `tela-gui` 的 `--help`、启动与 `--check` 提示，以及 AppImage 的 `AppRun` 启动警告
+  同步支持中英两套；`tela-app` 终端 CLI 的交互输出暂时仍为中文。
+- 主题名 `Paper 纸页` 简化为 `Paper`，英文界面不再混入中文。
+- 新增 `tela_ui::i18n`：区域设置解析、覆盖优先级、译文默认语言与文案选择的单元测试。
+
 ## v0.4.10 — 2026-12-15
 
 **修复无合成器 X11 桌面上的黑屏**：窗口不再在没有 compositor 的 X11 会话里选 32 位 ARGB visual。

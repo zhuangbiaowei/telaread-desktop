@@ -11,6 +11,7 @@
 //! 无显示器环境下（含 CI）可完整跑行为测试，对应计划 A4 的 Q-13 降级方案。
 
 pub mod account;
+pub mod i18n;
 pub mod reader;
 pub mod shell;
 pub mod theme;

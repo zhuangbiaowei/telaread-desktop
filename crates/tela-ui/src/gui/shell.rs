@@ -14,6 +14,7 @@ use crate::account::{AccountMode, AccountService, AccountStatus, LoginPhase, Log
 use crate::gui::bookmark::{BookmarkDialogEvent, BookmarkDialogView};
 use crate::gui::reader::{ReaderEvent, ReaderView};
 use crate::gui::theme::{ActiveTelaTheme as _, hsla, icon_element};
+use crate::i18n::{current, t};
 use crate::shell::{
     ArticleItem, BookmarkItem, BookmarkService, FeedItem, OfflineCacheProgress, OfflineCacheReport,
     OfflineCacheService, RecommendationItem, RecommendationService, ShellData, ShellSection,
@@ -427,7 +428,16 @@ impl ShellView {
         self.sync_installed_theme(cx);
         let count = self.themes.themes().len();
         self.theme_notice = Some(if self.themes.issues().is_empty() {
-            format!("已重新扫描：共 {count} 个主题")
+            if current().is_en() {
+                format!("Rescanned: {count} themes")
+            } else {
+                format!("已重新扫描：共 {count} 个主题")
+            }
+        } else if current().is_en() {
+            format!(
+                "Rescanned: {count} themes, {} files with problems",
+                self.themes.issues().len()
+            )
         } else {
             format!(
                 "已重新扫描：共 {count} 个主题，{} 个文件有问题",
@@ -455,18 +465,30 @@ impl ShellView {
     /// 返回是否成功；主题 id 不存在时保持当前主题并给出提示。
     pub fn apply_theme(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         let Some(theme) = self.themes.select(id) else {
-            self.theme_notice = Some(format!("找不到主题「{id}」"));
+            self.theme_notice = Some(if current().is_en() {
+                format!("Theme \"{id}\" not found")
+            } else {
+                format!("找不到主题「{id}」")
+            });
             cx.notify();
             return false;
         };
         let theme = theme.clone();
         crate::gui::theme::install(cx, theme.clone());
         self.theme_notice = match self.themes.persist_active() {
-            Ok(()) => Some(format!("已切换到「{}」", theme.name)),
-            Err(error) => Some(format!(
-                "已切换到「{}」，但保存选择失败：{error}",
-                theme.name
-            )),
+            Ok(()) => Some(if current().is_en() {
+                format!("Switched to \"{}\"", theme.name)
+            } else {
+                format!("已切换到「{}」", theme.name)
+            }),
+            Err(error) => Some(if current().is_en() {
+                format!(
+                    "Switched to \"{}\", but saving the selection failed: {error}",
+                    theme.name
+                )
+            } else {
+                format!("已切换到「{}」，但保存选择失败：{error}", theme.name)
+            }),
         };
         // 主题全局变了，阅读面板不会自动知道；显式让它重绘。
         self.reader.update(cx, |_, cx| cx.notify());
@@ -477,7 +499,16 @@ impl ShellView {
     /// 用系统浏览器打开 TelaRead 主页（左上角品牌文字）。
     pub fn open_home(&mut self, cx: &mut Context<Self>) {
         if let Err(error) = tela_net::browser::open(HOME_URL) {
-            self.show_error_toast(format!("打开 TelaRead 主页失败：{error}"), cx);
+            self.show_error_toast(
+                format!(
+                    "{}: {error}",
+                    t(
+                        "打开 TelaRead 主页失败",
+                        "Failed to open the TelaRead home page"
+                    )
+                ),
+                cx,
+            );
         }
     }
 
@@ -499,7 +530,13 @@ impl ShellView {
             return;
         }
         let Some(cache) = self.offline_cache.clone() else {
-            self.show_error_toast("当前装配不支持离线缓存", cx);
+            self.show_error_toast(
+                t(
+                    "当前装配不支持离线缓存",
+                    "Offline caching is not available in this build",
+                ),
+                cx,
+            );
             return;
         };
         let title = self
@@ -508,7 +545,13 @@ impl ShellView {
             .iter()
             .find(|feed| feed.id == feed_id)
             .map(|feed| feed.title.clone())
-            .unwrap_or_else(|| format!("订阅 {feed_id}"));
+            .unwrap_or_else(|| {
+                if current().is_en() {
+                    format!("Subscription {feed_id}")
+                } else {
+                    format!("订阅 {feed_id}")
+                }
+            });
 
         let progress = Arc::new(Mutex::new(OfflineCacheProgress {
             feed_id,
@@ -520,7 +563,14 @@ impl ShellView {
             feed_id,
             progress.lock().map(|p| p.clone()).unwrap_or_default(),
         );
-        self.show_info_toast(format!("开始离线缓存「{title}」…"), cx);
+        self.show_info_toast(
+            if current().is_en() {
+                format!("Started offline caching for \"{title}\"…")
+            } else {
+                format!("开始离线缓存「{title}」…")
+            },
+            cx,
+        );
 
         // 后台线程做网络/磁盘；进度回调只写共享快照，不直接碰 UI。
         let background_progress = Arc::clone(&progress);
@@ -588,9 +638,19 @@ impl ShellView {
                 let detail = report
                     .errors
                     .first()
-                    .map(|error| format!("；{error}"))
+                    .map(|error| {
+                        if current().is_en() {
+                            format!("; {error}")
+                        } else {
+                            format!("；{error}")
+                        }
+                    })
                     .unwrap_or_default();
-                let text = format!("「{title}」离线缓存完成：{}{detail}", report.summary());
+                let text = if current().is_en() {
+                    format!("\"{title}\" cached offline: {}{detail}", report.summary())
+                } else {
+                    format!("「{title}」离线缓存完成：{}{detail}", report.summary())
+                };
                 if report.failed > 0 || !report.errors.is_empty() {
                     self.show_error_toast(text, cx);
                 } else {
@@ -612,14 +672,28 @@ impl ShellView {
                 self.cache_progress.insert(feed_id, progress);
             }
             Some(Err(error)) => {
-                self.show_error_toast(format!("「{title}」离线缓存失败：{error}"), cx);
+                self.show_error_toast(
+                    if current().is_en() {
+                        format!("Offline caching failed for \"{title}\": {error}")
+                    } else {
+                        format!("「{title}」离线缓存失败：{error}")
+                    },
+                    cx,
+                );
                 if let Some(progress) = self.cache_progress.get_mut(&feed_id) {
                     progress.finished = true;
                     progress.failed += 1;
                 }
             }
             None => {
-                self.show_error_toast(format!("「{title}」离线缓存任务结束，但没有拿到结果"), cx);
+                self.show_error_toast(
+                    if current().is_en() {
+                        format!("The offline caching task for \"{title}\" ended without a result")
+                    } else {
+                        format!("「{title}」离线缓存任务结束，但没有拿到结果")
+                    },
+                    cx,
+                );
             }
         }
     }
@@ -668,7 +742,13 @@ impl ShellView {
     /// 从推荐列表撤回一条推荐；本地立即生效，后台补一次同步。
     pub fn cancel_recommendation(&mut self, article_id: i64, cx: &mut Context<Self>) {
         let Some(service) = self.recommendations.clone() else {
-            self.show_error_toast("当前装配不支持推荐", cx);
+            self.show_error_toast(
+                t(
+                    "当前装配不支持推荐",
+                    "Recommendations are not available in this build",
+                ),
+                cx,
+            );
             return;
         };
         match service.unrecommend(article_id) {
@@ -677,11 +757,17 @@ impl ShellView {
                 self.reader.update(cx, |reader, cx| {
                     reader.refresh_recommendation(cx);
                 });
-                self.show_info_toast("已取消推荐。", cx);
+                self.show_info_toast(t("已取消推荐。", "Recommendation withdrawn."), cx);
                 self.schedule_sync(cx);
             }
             Err(error) => {
-                self.show_error_toast(format!("取消推荐失败：{error}"), cx);
+                self.show_error_toast(
+                    format!(
+                        "{}: {error}",
+                        t("取消推荐失败", "Failed to withdraw recommendation")
+                    ),
+                    cx,
+                );
             }
         }
         cx.notify();
@@ -709,7 +795,13 @@ impl ShellView {
             return;
         }
         if self.bookmarks.is_none() {
-            self.show_error_toast("当前装配不支持收藏网页", cx);
+            self.show_error_toast(
+                t(
+                    "当前装配不支持收藏网页",
+                    "Web bookmarking is not available in this build",
+                ),
+                cx,
+            );
             return;
         }
 
@@ -744,7 +836,14 @@ impl ShellView {
         self.model.reload(self.data.as_ref());
         // 刚下载的就是最新版本，别再触发一次“检查网页更新”。
         self.bookmark_checks.insert(item.id, Instant::now());
-        self.show_info_toast(format!("已收藏「{}」到「我的收藏」", item.title), cx);
+        self.show_info_toast(
+            if current().is_en() {
+                format!("Saved \"{}\" to My Bookmarks", item.title)
+            } else {
+                format!("已收藏「{}」到「我的收藏」", item.title)
+            },
+            cx,
+        );
         if self.model.section == ShellSection::Bookmarks {
             self.model.select_bookmark(item.id);
             self.sync_reader(cx);
@@ -781,14 +880,20 @@ impl ShellView {
     /// 从「我的收藏」里删除一条；本地立即生效（收藏不参与同步）。
     pub fn remove_bookmark(&mut self, bookmark_id: i64, cx: &mut Context<Self>) {
         let Some(service) = self.bookmarks.clone() else {
-            self.show_error_toast("当前装配不支持收藏网页", cx);
+            self.show_error_toast(
+                t(
+                    "当前装配不支持收藏网页",
+                    "Web bookmarking is not available in this build",
+                ),
+                cx,
+            );
             return;
         };
         match service.remove_bookmark(bookmark_id) {
             Ok(()) => {
                 let was_selected = self.model.selected_bookmark == Some(bookmark_id);
                 self.model.reload(self.data.as_ref());
-                self.show_info_toast("已从收藏中移除。", cx);
+                self.show_info_toast(t("已从收藏中移除。", "Removed from bookmarks."), cx);
                 if was_selected {
                     // 删掉的正是正在读的这篇：阅读面板退回空态，避免继续显示已删正文。
                     self.reader.update(cx, |reader, cx| {
@@ -798,7 +903,13 @@ impl ShellView {
                 }
             }
             Err(error) => {
-                self.show_error_toast(format!("移除收藏失败：{error}"), cx);
+                self.show_error_toast(
+                    format!(
+                        "{}: {error}",
+                        t("移除收藏失败", "Failed to remove bookmark")
+                    ),
+                    cx,
+                );
             }
         }
         cx.notify();
@@ -820,9 +931,15 @@ impl ShellView {
         }
         if article_id.is_some() {
             if self.accounts.is_none() {
-                self.show_error_toast("当前装配不支持同步，无法刷新文章", cx);
+                self.show_error_toast(
+                    t(
+                        "当前装配不支持同步，无法刷新文章",
+                        "Sync is not available in this build, so the article cannot be refreshed",
+                    ),
+                    cx,
+                );
             } else {
-                self.show_info_toast("正在同步最新文章…", cx);
+                self.show_info_toast(t("正在同步最新文章…", "Syncing the latest articles…"), cx);
                 self.refresh_after_sync = true;
                 self.schedule_sync(cx);
             }
@@ -861,7 +978,13 @@ impl ShellView {
     ) {
         let Some(service) = self.bookmarks.clone() else {
             if user_initiated {
-                self.show_error_toast("当前装配不支持刷新收藏", cx);
+                self.show_error_toast(
+                    t(
+                        "当前装配不支持刷新收藏",
+                        "Refreshing bookmarks is not available in this build",
+                    ),
+                    cx,
+                );
             }
             return;
         };
@@ -871,7 +994,10 @@ impl ShellView {
         // 先记时间：即使网络很慢，也不会在下载期间被反复触发。
         self.bookmark_checks.insert(bookmark_id, Instant::now());
         if user_initiated {
-            self.show_info_toast("正在检查网页更新…", cx);
+            self.show_info_toast(
+                t("正在检查网页更新…", "Checking the web page for updates…"),
+                cx,
+            );
         }
         let task = cx.spawn(async move |this, cx: &mut AsyncApp| {
             let result = cx
@@ -888,17 +1014,33 @@ impl ShellView {
                                 view.reader.update(cx, |reader, cx| reader.reload(cx));
                             }
                             view.show_info_toast(
-                                format!("「{}」已在网页上更新，本地缓存已刷新", refresh.item.title),
+                                if current().is_en() {
+                                    format!(
+                                        "\"{}\" changed on the web; the local cache was refreshed",
+                                        refresh.item.title
+                                    )
+                                } else {
+                                    format!(
+                                        "「{}」已在网页上更新，本地缓存已刷新",
+                                        refresh.item.title
+                                    )
+                                },
                                 cx,
                             );
                         } else if user_initiated {
-                            view.show_info_toast("网页没有新的变化", cx);
+                            view.show_info_toast(
+                                t("网页没有新的变化", "No changes on the web page"),
+                                cx,
+                            );
                         }
                     }
                     Err(error) => {
                         // 后台检查失败不打扰阅读：旧正文仍然可读。
                         if user_initiated {
-                            view.show_error_toast(format!("刷新失败：{error}"), cx);
+                            view.show_error_toast(
+                                format!("{}: {error}", t("刷新失败", "Refresh failed")),
+                                cx,
+                            );
                         }
                     }
                 }
@@ -1130,7 +1272,10 @@ impl ShellView {
             }
             Ok(false) => false,
             Err(error) => {
-                self.show_error_toast(format!("标记已读失败：{error}"), cx);
+                self.show_error_toast(
+                    format!("{}: {error}", t("标记已读失败", "Failed to mark as read")),
+                    cx,
+                );
                 false
             }
         }
@@ -1162,11 +1307,18 @@ impl ShellView {
                 match &result {
                     Ok(()) => {
                         if refresh_requested {
-                            view.show_info_toast("已同步最新文章", cx);
+                            view.show_info_toast(t("已同步最新文章", "Latest articles synced"), cx);
                         }
                     }
                     Err(error) => {
-                        view.show_error_toast(format!("本地变更已入队，但同步失败：{error}"), cx);
+                        view.show_error_toast(
+                            if current().is_en() {
+                                format!("Local changes queued, but sync failed: {error}")
+                            } else {
+                                format!("本地变更已入队，但同步失败：{error}")
+                            },
+                            cx,
+                        );
                     }
                 }
                 view.reload(cx);
@@ -1195,7 +1347,10 @@ impl ShellView {
                 div()
                     .text_xs()
                     .text_color(hsla(colors.warning))
-                    .child("缺少 TELA_CLIENT_ID：设置环境变量后重启，或用 --demo 进入演示模式"),
+                    .child(t(
+                        "缺少 TELA_CLIENT_ID：设置环境变量后重启，或用 --demo 进入演示模式",
+                        "TELA_CLIENT_ID is missing: set the environment variable and restart, or use --demo for demo mode",
+                    )),
             );
         }
         if let Some(error) = &self.account.store_error {
@@ -1203,7 +1358,7 @@ impl ShellView {
                 div()
                     .text_xs()
                     .text_color(hsla(colors.danger))
-                    .child(format!("凭据库：{error}")),
+                    .child(format!("{}: {error}", t("凭据库", "Credential store"))),
             );
         }
 
@@ -1218,13 +1373,17 @@ impl ShellView {
                                     .text_xs()
                                     .text_color(hsla(colors.muted))
                                     .truncate()
-                                    .child(format!("库 {}", self.account.db_path)),
+                                    .child(format!(
+                                        "{} {}",
+                                        t("库", "Database"),
+                                        self.account.db_path
+                                    )),
                             )
                             .child(
                                 h_flex()
                                     .id("account-logout")
                                     .role(Role::Button)
-                                    .aria_label("退出登录")
+                                    .aria_label(t("退出登录", "Sign out"))
                                     .px_2()
                                     .py_1()
                                     .gap_1()
@@ -1246,7 +1405,7 @@ impl ShellView {
                                         hsla(colors.danger),
                                         px(12.),
                                     ))
-                                    .child("退出"),
+                                    .child(t("退出", "Sign out")),
                             ),
                     );
                 } else if self.account.mode == AccountMode::Real {
@@ -1254,7 +1413,7 @@ impl ShellView {
                         h_flex()
                             .id("account-login")
                             .role(Role::Button)
-                            .aria_label("登录 Tela")
+                            .aria_label(t("登录 Tela", "Sign in to Tela"))
                             .px_2()
                             .py_1()
                             .gap_1()
@@ -1271,7 +1430,7 @@ impl ShellView {
                                 hsla(colors.on_accent),
                                 px(12.),
                             ))
-                            .child("登录 Tela"),
+                            .child(t("登录 Tela", "Sign in to Tela")),
                     );
                 }
             }
@@ -1281,7 +1440,7 @@ impl ShellView {
                         div()
                             .text_xs()
                             .text_color(hsla(colors.accent))
-                            .child("等待浏览器授权…"),
+                            .child(t("等待浏览器授权…", "Waiting for browser authorization…")),
                     )
                     .child(
                         div()
@@ -1297,7 +1456,7 @@ impl ShellView {
                                 div()
                                     .id("account-open-auth")
                                     .role(Role::Button)
-                                    .aria_label("打开授权页")
+                                    .aria_label(t("打开授权页", "Open authorization page"))
                                     .px_2()
                                     .py_1()
                                     .rounded_md()
@@ -1306,13 +1465,13 @@ impl ShellView {
                                     .text_color(hsla(colors.on_accent))
                                     .text_xs()
                                     .on_click(cx.listener(|this, _, _, cx| this.open_auth_page(cx)))
-                                    .child("打开"),
+                                    .child(t("打开", "Open")),
                             )
                             .child(
                                 div()
                                     .id("account-copy-auth")
                                     .role(Role::Button)
-                                    .aria_label("复制授权链接")
+                                    .aria_label(t("复制授权链接", "Copy authorization link"))
                                     .px_2()
                                     .py_1()
                                     .rounded_md()
@@ -1322,13 +1481,13 @@ impl ShellView {
                                     .text_xs()
                                     .text_color(hsla(colors.subtle))
                                     .on_click(cx.listener(|this, _, _, cx| this.copy_auth_link(cx)))
-                                    .child("复制链接"),
+                                    .child(t("复制链接", "Copy link")),
                             )
                             .child(
                                 div()
                                     .id("account-cancel-login")
                                     .role(Role::Button)
-                                    .aria_label("取消登录")
+                                    .aria_label(t("取消登录", "Cancel sign-in"))
                                     .px_2()
                                     .py_1()
                                     .rounded_md()
@@ -1336,7 +1495,7 @@ impl ShellView {
                                     .text_xs()
                                     .text_color(hsla(colors.muted))
                                     .on_click(cx.listener(|this, _, _, cx| this.cancel_login(cx)))
-                                    .child("取消"),
+                                    .child(t("取消", "Cancel")),
                             ),
                     );
             }
@@ -1352,7 +1511,7 @@ impl ShellView {
                         h_flex()
                             .id("account-retry-login")
                             .role(Role::Button)
-                            .aria_label("重试登录")
+                            .aria_label(t("重试登录", "Retry sign-in"))
                             .px_2()
                             .py_1()
                             .gap_1()
@@ -1368,7 +1527,7 @@ impl ShellView {
                                 hsla(colors.on_accent),
                                 px(12.),
                             ))
-                            .child("重试登录"),
+                            .child(t("重试登录", "Retry sign-in")),
                     );
             }
         }
@@ -1379,7 +1538,13 @@ impl ShellView {
     /// 点击「登录」：开端口、拿 URL、尝试开浏览器，并把等待放到后台。
     pub fn start_login(&mut self, cx: &mut Context<Self>) {
         let Some(accounts) = self.accounts.clone() else {
-            self.login = LoginPhase::Error("当前是 demo 装配，没有账号能力".into());
+            self.login = LoginPhase::Error(
+                t(
+                    "当前是 demo 装配，没有账号能力",
+                    "Demo mode has no account support",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         };
@@ -1388,13 +1553,29 @@ impl ShellView {
         match accounts.begin_login() {
             Ok(ticket) => {
                 // 终端里也打印一份：浏览器打不开时用户可直接复制。
-                eprintln!("tela-gui: 授权地址 {}", ticket.auth_url);
+                eprintln!(
+                    "tela-gui: {} {}",
+                    t("授权地址", "authorization URL"),
+                    ticket.auth_url
+                );
                 match accounts.open_auth_url(&ticket).err() {
                     Some(error) => self.show_error_toast(
-                        format!("浏览器未打开：{error}；链接已打印到终端，可点「复制链接」"),
+                        if current().is_en() {
+                            format!(
+                                "Could not open the browser: {error}; the link was printed to the terminal, or click Copy link"
+                            )
+                        } else {
+                            format!("浏览器未打开：{error}；链接已打印到终端，可点「复制链接」")
+                        },
                         cx,
                     ),
-                    None => self.show_info_toast("已在浏览器打开授权页，等待授权…", cx),
+                    None => self.show_info_toast(
+                        t(
+                            "已在浏览器打开授权页，等待授权…",
+                            "Opened the authorization page in your browser; waiting for authorization…",
+                        ),
+                        cx,
+                    ),
                 }
                 self.login = LoginPhase::Waiting(ticket.clone());
                 self.spawn_login(accounts, ticket, generation, cx);
@@ -1432,7 +1613,14 @@ impl ShellView {
                         view.account = status;
                         view.login = LoginPhase::Idle;
                         if let Err(error) = sync {
-                            view.show_error_toast(format!("登录成功，但同步失败：{error}"), cx);
+                            view.show_error_toast(
+                                if current().is_en() {
+                                    format!("Signed in, but sync failed: {error}")
+                                } else {
+                                    format!("登录成功，但同步失败：{error}")
+                                },
+                                cx,
+                            );
                         }
                         view.reload(cx);
                     }
@@ -1455,10 +1643,21 @@ impl ShellView {
             return;
         };
         match accounts.open_auth_url(&ticket) {
-            Ok(()) => self.show_info_toast("已请求打开浏览器", cx),
-            Err(error) => {
-                self.show_error_toast(format!("仍无法打开浏览器：{error}；可点「复制链接」"), cx)
-            }
+            Ok(()) => self.show_info_toast(
+                t(
+                    "已请求打开浏览器",
+                    "Requested the browser to open the authorization page",
+                ),
+                cx,
+            ),
+            Err(error) => self.show_error_toast(
+                if current().is_en() {
+                    format!("Still cannot open the browser: {error}; click Copy link")
+                } else {
+                    format!("仍无法打开浏览器：{error}；可点「复制链接」")
+                },
+                cx,
+            ),
         }
     }
 
@@ -1468,7 +1667,13 @@ impl ShellView {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(ticket.auth_url));
-        self.show_info_toast("授权链接已复制到剪贴板", cx);
+        self.show_info_toast(
+            t(
+                "授权链接已复制到剪贴板",
+                "Authorization link copied to the clipboard",
+            ),
+            cx,
+        );
     }
 
     /// 取消登录：关闭回环端口，并让迟到的后台结果失效。
@@ -1478,7 +1683,7 @@ impl ShellView {
         }
         self.login_generation = self.login_generation.wrapping_add(1);
         self.login = LoginPhase::Idle;
-        self.show_info_toast("已取消登录", cx);
+        self.show_info_toast(t("已取消登录", "Sign-in canceled"), cx);
     }
 
     /// 退出登录：撤销令牌、清本地账号数据、刷新列表。
@@ -1494,13 +1699,16 @@ impl ShellView {
         match accounts.logout() {
             Ok(status) => {
                 self.account = status;
-                self.show_info_toast("已退出登录", cx);
+                self.show_info_toast(t("已退出登录", "Signed out"), cx);
                 self.reload(cx);
             }
             Err(error) => {
                 // 本地凭据通常已经被清掉，状态以服务端/本地真实值为准。
                 self.account = accounts.status();
-                self.show_error_toast(format!("退出时出错：{error}"), cx);
+                self.show_error_toast(
+                    format!("{}: {error}", t("退出时出错", "Error while signing out")),
+                    cx,
+                );
             }
         }
         cx.notify();
@@ -1529,7 +1737,10 @@ impl ShellView {
                                 h_flex()
                                     .id("home-link")
                                     .role(Role::Button)
-                                    .aria_label("打开 TelaRead 主页")
+                                    .aria_label(t(
+                                        "打开 TelaRead 主页",
+                                        "Open the TelaRead home page",
+                                    ))
                                     .items_center()
                                     .gap_1()
                                     .px_1()
@@ -1554,7 +1765,7 @@ impl ShellView {
                                 div()
                                     .text_xs()
                                     .text_color(hsla(colors.muted))
-                                    .child("本地优先阅读器"),
+                                    .child(t("本地优先阅读器", "A local-first reader")),
                             ),
                     )
                     .child(
@@ -1574,28 +1785,41 @@ impl ShellView {
                     .border_t_1()
                     .border_color(hsla(theme.borders.divider))
                     .child(self.theme_entry(theme, cx))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(hsla(colors.muted))
-                            .child(format!(
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(
+                        if current().is_en() {
+                            format!(
+                                "{} subscriptions · {} unread",
+                                model.feeds.len(),
+                                model.unread_total()
+                            )
+                        } else {
+                            format!(
                                 "{} 个订阅 · {} 篇未读",
                                 model.feeds.len(),
                                 model.unread_total()
-                            )),
-                    )
+                            )
+                        },
+                    ))
                     .child(self.account_panel(theme, cx)),
             )
     }
 
     /// 侧栏底部的主题入口：显示当前主题名，点击打开选择器。
     fn theme_entry(&self, theme: &TelaTheme, cx: &mut Context<Self>) -> impl IntoElement {
-        let current = self.themes.active();
-        let label = format!("主题 · {}", current.name);
+        let active_theme = self.themes.active();
+        let label = if current().is_en() {
+            format!("Theme · {}", active_theme.name)
+        } else {
+            format!("主题 · {}", active_theme.name)
+        };
         h_flex()
             .id("theme-open")
             .role(Role::Button)
-            .aria_label(format!("选择主题，当前 {}", current.name))
+            .aria_label(if current().is_en() {
+                format!("Choose a theme; current: {}", active_theme.name)
+            } else {
+                format!("选择主题，当前 {}", active_theme.name)
+            })
             .px_2()
             .py_1()
             .gap_2()
@@ -1631,7 +1855,7 @@ impl ShellView {
                 div()
                     .text_xs()
                     .text_color(hsla(theme.colors.muted))
-                    .child("切换"),
+                    .child(t("切换", "Switch")),
             )
     }
 
@@ -1643,7 +1867,11 @@ impl ShellView {
         h_flex()
             .id("sidebar-recommendations")
             .role(Role::Button)
-            .aria_label(format!("我的推荐，{count} 篇"))
+            .aria_label(if current().is_en() {
+                format!("My Recommendations, {count}")
+            } else {
+                format!("我的推荐，{count} 篇")
+            })
             .mx_2()
             .mt_2()
             .mb_1()
@@ -1685,7 +1913,7 @@ impl ShellView {
                             } else {
                                 FontWeight::MEDIUM
                             })
-                            .child("我的推荐"),
+                            .child(t("我的推荐", "My Recommendations")),
                     ),
             )
             .child(
@@ -1708,7 +1936,11 @@ impl ShellView {
         h_flex()
             .id("sidebar-bookmarks")
             .role(Role::Button)
-            .aria_label(format!("我的收藏，{count} 篇"))
+            .aria_label(if current().is_en() {
+                format!("My Bookmarks, {count}")
+            } else {
+                format!("我的收藏，{count} 篇")
+            })
             .mx_2()
             .mb_1()
             .px_3()
@@ -1749,7 +1981,7 @@ impl ShellView {
                             } else {
                                 FontWeight::MEDIUM
                             })
-                            .child("我的收藏"),
+                            .child(t("我的收藏", "My Bookmarks")),
                     ),
             )
             .child(
@@ -1776,7 +2008,11 @@ impl ShellView {
             .gap_1();
 
         if let Some(error) = &model.feeds_error {
-            return list.child(Self::inline_error("订阅列表加载失败", error, theme));
+            return list.child(Self::inline_error(
+                t("订阅列表加载失败", "Failed to load subscriptions"),
+                error,
+                theme,
+            ));
         }
         if model.feeds.is_empty() {
             return list.child(Self::sidebar_empty(theme));
@@ -1890,12 +2126,19 @@ impl ShellView {
             Some(progress) if progress.failed > 0 => (progress.button_label(), colors.danger),
             Some(progress) if progress.pending > 0 => (progress.button_label(), colors.warning),
             Some(progress) => (progress.button_label(), colors.subtle),
-            None => ("缓存".to_string(), colors.muted),
+            None => (t("缓存", "Cache").to_string(), colors.muted),
         };
         h_flex()
             .id(("feed-cache", feed_id as u64))
             .role(Role::Button)
-            .aria_label(format!("离线缓存「{}」的原文与译文", feed.title))
+            .aria_label(if current().is_en() {
+                format!(
+                    "Cache the original and translations of \"{}\" for offline reading",
+                    feed.title
+                )
+            } else {
+                format!("离线缓存「{}」的原文与译文", feed.title)
+            })
             .px_1()
             .py_1()
             .gap_1()
@@ -1931,13 +2174,16 @@ impl ShellView {
                 div()
                     .text_sm()
                     .font_weight(FontWeight::MEDIUM)
-                    .child("还没有订阅"),
+                    .child(t("还没有订阅", "No subscriptions yet")),
             )
             .child(
                 div()
                     .text_xs()
                     .text_color(hsla(theme.colors.muted))
-                    .child("同步接入后，这里会出现订阅与文章。"),
+                    .child(t(
+                        "同步接入后，这里会出现订阅与文章。",
+                        "Subscriptions and articles will appear here once syncing is set up.",
+                    )),
             )
     }
 
@@ -1946,12 +2192,13 @@ impl ShellView {
         let background = hsla(theme.colors.background);
         if model.section == ShellSection::Feed {
             if let Some(error) = &model.feeds_error {
-                return h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .bg(background)
-                    .child(Self::full_page_error("无法加载订阅", error, theme));
+                return h_flex().flex_1().min_w_0().h_full().bg(background).child(
+                    Self::full_page_error(
+                        t("无法加载订阅", "Could not load subscriptions"),
+                        error,
+                        theme,
+                    ),
+                );
             }
             if model.is_empty() {
                 return h_flex()
@@ -1983,7 +2230,7 @@ impl ShellView {
         let title = model
             .selected_feed_item()
             .map(|feed| feed.title.clone())
-            .unwrap_or_else(|| "文章".to_string());
+            .unwrap_or_else(|| t("文章", "Articles").to_string());
         let count = model.articles.len();
 
         let mut list = v_flex()
@@ -1996,20 +2243,25 @@ impl ShellView {
             .gap_1();
 
         if let Some(error) = &model.articles_error {
-            list = list.child(Self::inline_error("文章列表加载失败", error, theme));
+            list = list.child(Self::inline_error(
+                t("文章列表加载失败", "Failed to load articles"),
+                error,
+                theme,
+            ));
         } else if model.articles.is_empty() {
             list = list.child(
                 v_flex()
                     .p_4()
                     .gap_2()
                     .items_center()
-                    .child(div().text_sm().child("这个订阅还没有文章"))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(hsla(colors.muted))
-                            .child("同步完成后，文章会出现在这里。"),
-                    ),
+                    .child(div().text_sm().child(t(
+                        "这个订阅还没有文章",
+                        "This subscription has no articles yet",
+                    )))
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(t(
+                        "同步完成后，文章会出现在这里。",
+                        "Articles will appear here after sync completes.",
+                    ))),
             );
         } else {
             for article in &model.articles {
@@ -2042,12 +2294,13 @@ impl ShellView {
                             .truncate()
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(hsla(colors.muted))
-                            .child(format!("{count} 篇")),
-                    ),
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(
+                        if current().is_en() {
+                            format!("{count} articles")
+                        } else {
+                            format!("{count} 篇")
+                        },
+                    )),
             )
             .child(list)
     }
@@ -2068,20 +2321,25 @@ impl ShellView {
             .gap_1();
 
         if let Some(error) = &model.recommendations_error {
-            list = list.child(Self::inline_error("推荐列表加载失败", error, theme));
+            list = list.child(Self::inline_error(
+                t("推荐列表加载失败", "Failed to load recommendations"),
+                error,
+                theme,
+            ));
         } else if model.recommendations.is_empty() {
             list = list.child(
                 v_flex()
                     .p_4()
                     .gap_2()
                     .items_center()
-                    .child(div().text_sm().child("还没有推荐过文章"))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(hsla(colors.muted))
-                            .child("打开一篇文章，点右上角的「推荐」写下推荐理由。"),
-                    ),
+                    .child(div().text_sm().child(t(
+                        "还没有推荐过文章",
+                        "You have not recommended any articles yet",
+                    )))
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(t(
+                        "打开一篇文章，点右上角的「推荐」写下推荐理由。",
+                        "Open an article and click Recommend in the top right to add a note.",
+                    ))),
             );
         } else {
             for item in &model.recommendations {
@@ -2106,14 +2364,15 @@ impl ShellView {
                         div()
                             .text_sm()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("我的推荐"),
+                            .child(t("我的推荐", "My Recommendations")),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(hsla(colors.muted))
-                            .child(format!("{count} 篇")),
-                    ),
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(
+                        if current().is_en() {
+                            format!("{count} articles")
+                        } else {
+                            format!("{count} 篇")
+                        },
+                    )),
             )
             .child(list)
     }
@@ -2208,7 +2467,7 @@ impl ShellView {
         h_flex()
             .id(("recommendation-cancel", article_id as u64))
             .role(Role::Button)
-            .aria_label("取消推荐")
+            .aria_label(t("取消推荐", "Withdraw recommendation"))
             .px_2()
             .py_1()
             .gap_1()
@@ -2231,7 +2490,7 @@ impl ShellView {
                 hsla(colors.danger),
                 px(12.),
             ))
-            .child("取消")
+            .child(t("取消", "Cancel"))
             .into_any_element()
     }
 
@@ -2251,19 +2510,30 @@ impl ShellView {
             .gap_1();
 
         if let Some(error) = &model.bookmarks_error {
-            list = list.child(Self::inline_error("收藏列表加载失败", error, theme));
+            list = list.child(Self::inline_error(
+                t("收藏列表加载失败", "Failed to load bookmarks"),
+                error,
+                theme,
+            ));
         } else if model.bookmarks.is_empty() {
             list = list.child(
                 v_flex()
                     .p_4()
                     .gap_2()
                     .items_center()
-                    .child(div().text_sm().child("还没有收藏网页"))
+                    .child(
+                        div()
+                            .text_sm()
+                            .child(t("还没有收藏网页", "No web pages bookmarked yet")),
+                    )
                     .child(
                         div()
                             .text_xs()
                             .text_color(hsla(colors.muted))
-                            .child("按 Shift+B 输入一个网址，Tela 会下载正文、标题和图片。"),
+                            .child(t(
+                                "按 Shift+B 输入一个网址，Tela 会下载正文、标题和图片。",
+                                "Press Shift+B and enter a URL; Tela downloads the readable text, title and images.",
+                            )),
                     ),
             );
         } else {
@@ -2289,24 +2559,28 @@ impl ShellView {
                         div()
                             .text_sm()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("我的收藏"),
+                            .child(t("我的收藏", "My Bookmarks")),
                     )
                     .child(
                         h_flex()
                             .items_center()
                             .gap_2()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(hsla(colors.muted))
-                                    .child(format!("{count} 篇")),
-                            )
+                            .child(div().text_xs().text_color(hsla(colors.muted)).child(
+                                if current().is_en() {
+                                    format!("{count} articles")
+                                } else {
+                                    format!("{count} 篇")
+                                },
+                            ))
                             // 除了 Shift+B，也给一个可见入口：新用户不必先记住快捷键。
                             .child(
                                 h_flex()
                                     .id("bookmark-add")
                                     .role(Role::Button)
-                                    .aria_label("收藏一个网址（Shift+B）")
+                                    .aria_label(t(
+                                        "收藏一个网址（Shift+B）",
+                                        "Bookmark a URL (Shift+B)",
+                                    ))
                                     .px_2()
                                     .py_1()
                                     .gap_1()
@@ -2330,7 +2604,7 @@ impl ShellView {
                                         hsla(colors.subtle),
                                         px(12.),
                                     ))
-                                    .child("收藏"),
+                                    .child(t("收藏", "Bookmark")),
                             ),
                     ),
             )
@@ -2433,7 +2707,7 @@ impl ShellView {
         h_flex()
             .id(("bookmark-refresh", bookmark_id as u64))
             .role(Role::Button)
-            .aria_label("检查网页更新")
+            .aria_label(t("检查网页更新", "Check the web page for updates"))
             .px_2()
             .py_1()
             .gap_1()
@@ -2456,7 +2730,7 @@ impl ShellView {
                 hsla(colors.accent),
                 px(12.),
             ))
-            .child("刷新")
+            .child(t("刷新", "Refresh"))
             .into_any_element()
     }
 
@@ -2471,7 +2745,7 @@ impl ShellView {
         h_flex()
             .id(("bookmark-remove", bookmark_id as u64))
             .role(Role::Button)
-            .aria_label("从收藏中移除")
+            .aria_label(t("从收藏中移除", "Remove from bookmarks"))
             .px_2()
             .py_1()
             .gap_1()
@@ -2494,7 +2768,7 @@ impl ShellView {
                 hsla(colors.danger),
                 px(12.),
             ))
-            .child("移除")
+            .child(t("移除", "Remove"))
             .into_any_element()
     }
 
@@ -2564,7 +2838,7 @@ impl ShellView {
                             div()
                                 .text_xs()
                                 .text_color(hsla(colors.accent))
-                                .child("未读"),
+                                .child(t("未读", "Unread")),
                         )
                     }),
             )
@@ -2651,13 +2925,16 @@ impl ShellView {
                 div()
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("还没有订阅"),
+                    .child(t("还没有订阅", "No subscriptions yet")),
             )
             .child(
                 div()
                     .text_sm()
                     .text_color(hsla(theme.colors.muted))
-                    .child("这是 S2 的空态；接入同步后，这里会出现订阅列表。"),
+                    .child(t(
+                        "这是 S2 的空态；接入同步后，这里会出现订阅列表。",
+                        "Subscriptions will appear here once sync is connected.",
+                    )),
             )
     }
 
@@ -2692,7 +2969,11 @@ impl ShellView {
                 v_flex()
                     .id(format!("theme-{id}"))
                     .role(Role::Button)
-                    .aria_label(format!("应用主题 {name}（{source}，{appearance}）"))
+                    .aria_label(if current().is_en() {
+                        format!("Apply theme {name} ({source}, {appearance})")
+                    } else {
+                        format!("应用主题 {name}（{source}，{appearance}）")
+                    })
                     .min_w(px(240.))
                     .gap_2()
                     .p_3()
@@ -2724,12 +3005,13 @@ impl ShellView {
                                     .truncate()
                                     .child(name),
                             )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(hsla(colors.muted))
-                                    .child(if active { "当前" } else { "应用" }),
-                            ),
+                            .child(div().text_xs().text_color(hsla(colors.muted)).child(
+                                if active {
+                                    t("当前", "Current")
+                                } else {
+                                    t("应用", "Apply")
+                                },
+                            )),
                     )
                     .child(
                         h_flex()
@@ -2793,7 +3075,7 @@ impl ShellView {
                                     .text_xs()
                                     .text_color(hsla(colors.subtle))
                                     .when_some(body_font, |element, font| element.font_family(font))
-                                    .child("Aa 文"),
+                                    .child(t("Aa 文", "Aa")),
                             ),
                     )
                     .into_any_element(),
@@ -2810,8 +3092,20 @@ impl ShellView {
         let dir_line = self
             .themes
             .themes_dir()
-            .map(|dir| format!("主题目录：{}", dir.display()))
-            .unwrap_or_else(|| "内置主题（未启用本机主题目录）".to_string());
+            .map(|dir| {
+                if current().is_en() {
+                    format!("Theme directory: {}", dir.display())
+                } else {
+                    format!("主题目录：{}", dir.display())
+                }
+            })
+            .unwrap_or_else(|| {
+                t(
+                    "内置主题（未启用本机主题目录）",
+                    "Built-in themes (local theme directory disabled)",
+                )
+                .to_string()
+            });
         let has_dir = self.themes.themes_dir().is_some();
         let backdrop_close = cx.listener(|this, _, _, cx| this.close_theme_picker(cx));
         let panel_stop = cx.listener(|_, _, _, cx| cx.stop_propagation());
@@ -2824,7 +3118,11 @@ impl ShellView {
                 .map(|dir| dir.display().to_string())
             {
                 cx.write_to_clipboard(ClipboardItem::new_string(dir.clone()));
-                this.theme_notice = Some(format!("主题目录已复制：{dir}"));
+                this.theme_notice = Some(if current().is_en() {
+                    format!("Theme directory copied: {dir}")
+                } else {
+                    format!("主题目录已复制：{dir}")
+                });
                 cx.notify();
             }
         });
@@ -2861,13 +3159,13 @@ impl ShellView {
                                 div()
                                     .text_lg()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("主题"),
+                                    .child(t("主题", "Theme")),
                             )
                             .child(
                                 h_flex()
                                     .id("theme-close")
                                     .role(Role::Button)
-                                    .aria_label("关闭主题选择")
+                                    .aria_label(t("关闭主题选择", "Close theme picker"))
                                     .px_2()
                                     .py_1()
                                     .rounded_md()
@@ -2876,13 +3174,13 @@ impl ShellView {
                                     .cursor_pointer()
                                     .hover(|style| style.bg(hsla(colors.selected)))
                                     .on_click(close)
-                                    .child("关闭"),
+                                    .child(t("关闭", "Close")),
                             ),
                     )
-                    .child(div().text_xs().text_color(hsla(colors.muted)).child(
-                        "图标、字体与颜色、边框修饰，一组就是一个主题；\
-                                 主题文件放在本机主题目录，重启或「重新扫描」后可用。",
-                    ))
+                    .child(div().text_xs().text_color(hsla(colors.muted)).child(t(
+                        "图标、字体与颜色、边框修饰，一组就是一个主题；主题文件放在本机主题目录，重启或「重新扫描」后可用。",
+                        "Icons, fonts, colors and border styles together form a theme. Put theme files in the local theme directory; they become available after restart or Rescan.",
+                    )))
                     .when_some(notice, |element, notice| {
                         element.child(
                             div()
@@ -2908,7 +3206,11 @@ impl ShellView {
                                     div()
                                         .text_xs()
                                         .text_color(hsla(colors.warning))
-                                        .child(format!("{count} 个主题文件未加载：")),
+                                        .child(if current().is_en() {
+                                            format!("{count} theme files failed to load:")
+                                        } else {
+                                            format!("{count} 个主题文件未加载：")
+                                        }),
                                 )
                                 .children(issues.into_iter().take(5).map(|issue| {
                                     div().text_xs().text_color(hsla(colors.danger)).child(issue)
@@ -2935,7 +3237,7 @@ impl ShellView {
                                         h_flex()
                                             .id("theme-copy-dir")
                                             .role(Role::Button)
-                                            .aria_label("复制主题目录")
+                                            .aria_label(t("复制主题目录", "Copy theme directory"))
                                             .px_2()
                                             .py_1()
                                             .gap_1()
@@ -2948,13 +3250,13 @@ impl ShellView {
                                             .cursor_pointer()
                                             .hover(|style| style.bg(hsla(colors.selected)))
                                             .on_click(copy_dir)
-                                            .child("复制目录"),
+                                            .child(t("复制目录", "Copy directory")),
                                     )
                                     .child(
                                         h_flex()
                                             .id("theme-refresh")
                                             .role(Role::Button)
-                                            .aria_label("重新扫描主题目录")
+                                            .aria_label(t("重新扫描主题目录", "Rescan theme directory"))
                                             .px_2()
                                             .py_1()
                                             .gap_1()
@@ -2972,7 +3274,7 @@ impl ShellView {
                                                 hsla(colors.subtle),
                                                 px(12.),
                                             ))
-                                            .child("重新扫描"),
+                                            .child(t("重新扫描", "Rescan")),
                                     )
                             })),
                     ),

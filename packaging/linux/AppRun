@@ -15,7 +15,16 @@ export LD_LIBRARY_PATH
 # AppImage 挂载时 $PWD 是用户当前目录，GPUI 需要在有 X11/Wayland 的会话里启动；
 # 只做一次很轻的提示，真正的失败信息仍然由 tela-gui 自己写到数据目录的日志里。
 if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
-    echo "tela: 没有检测到 DISPLAY / WAYLAND_DISPLAY，GUI 可能无法启动（冒烟测试可用 --check）" >&2
+    # 与 tela-gui 的界面语言保持同一规则：中文区域中文，其余回退英文。
+    locale="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+    case "$locale" in
+        zh | zh_* | zh-*)
+            echo "tela: 没有检测到 DISPLAY / WAYLAND_DISPLAY，GUI 可能无法启动（冒烟测试可用 --check）" >&2
+            ;;
+        *)
+            echo "tela: neither DISPLAY nor WAYLAND_DISPLAY is set; the GUI may fail to start (use --check for a smoke test)" >&2
+            ;;
+    esac
 fi
 
 exec "$HERE/usr/bin/tela-gui" "$@"

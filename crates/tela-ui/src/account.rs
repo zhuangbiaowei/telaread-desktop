@@ -10,6 +10,8 @@
 
 use tela_proto::TelaError;
 
+use crate::i18n::t;
+
 /// 当前装配模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AccountMode {
@@ -43,15 +45,23 @@ impl AccountStatus {
     /// 顶部一行文案。
     pub fn label(&self) -> String {
         match self.mode {
-            AccountMode::Demo => "演示模式 · 无需登录".to_string(),
+            AccountMode::Demo => {
+                t("演示模式 · 无需登录", "Demo mode · no sign-in needed").to_string()
+            }
             AccountMode::Real if self.connected => {
-                let handle = self.handle.as_deref().unwrap_or("已连接");
-                match self.scope.as_deref() {
-                    Some(scope) => format!("@{handle} · {scope}"),
-                    None => format!("@{handle}"),
+                match (self.handle.as_deref(), self.scope.as_deref()) {
+                    (Some(handle), Some(scope)) => format!("@{handle} · {scope}"),
+                    (Some(handle), None) => format!("@{handle}"),
+                    (None, scope) => {
+                        let connected = t("已连接", "Connected");
+                        match scope {
+                            Some(scope) => format!("{connected} · {scope}"),
+                            None => connected.to_string(),
+                        }
+                    }
                 }
             }
-            AccountMode::Real => "未登录".to_string(),
+            AccountMode::Real => t("未登录", "Not signed in").to_string(),
         }
     }
 

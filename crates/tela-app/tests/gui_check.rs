@@ -34,3 +34,28 @@ fn check_reports_demo_feeds_articles_and_unread() {
     );
     assert!(db.exists(), "check 应真实打开/创建 SQLite 文件");
 }
+
+#[test]
+fn gui_help_follows_the_system_locale() {
+    let help = |lang: &str| {
+        Command::new(env!("CARGO_BIN_EXE_tela-gui"))
+            .arg("--help")
+            .env("LANG", lang)
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .env_remove("LANGUAGE")
+            .env_remove("TELA_UI_LANG")
+            .output()
+            .expect("run tela-gui --help")
+    };
+
+    let english = help("en_US.UTF-8");
+    assert!(english.status.success());
+    let stdout = String::from_utf8_lossy(&english.stdout);
+    assert!(stdout.contains("Usage: tela-gui"), "stdout={stdout}");
+
+    let chinese = help("zh_CN.UTF-8");
+    assert!(chinese.status.success());
+    let stdout = String::from_utf8_lossy(&chinese.stdout);
+    assert!(stdout.contains("用法：tela-gui"), "stdout={stdout}");
+}

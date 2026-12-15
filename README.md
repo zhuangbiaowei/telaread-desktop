@@ -4,10 +4,11 @@
 
 基于 [Tela](https://telaread.com) 的桌面阅读器（Rust + [GPUI Kit](https://github.com/longbridge/gpui-kit)）。
 
-> **当前进度（v0.4.10）**：**网页更新跟随 + 主题化界面 + 真实 API v1 底座** —— 网页端改了文章，
-> 同步后正在读的正文会自动换成新的 `contentKey`；收藏的网页在打开时后台检查更新
+> **当前进度（v0.5.0）**：**中英界面自动切换 + 网页更新跟随 + 主题化界面 + 真实 API v1 底座** ——
+> 界面在中文环境显示中文，其他环境自动回退英文（`TELA_UI_LANG` 可覆盖），默认译文语言也随区域设置选择；
+> 网页端改了文章，同步后正在读的正文会自动换成新的 `contentKey`；收藏的网页在打开时后台检查更新
 > （也可以 `Shift+R` 立即刷新）。界面支持三套内置主题
-> （Catppuccin Mocha / Latte、Paper 纸页）与本机 TOML 主题（图标、字体、颜色、边框都可配），
+> （Catppuccin Mocha / Latte、Paper）与本机 TOML 主题（图标、字体、颜色、边框都可配），
 > 选择立即生效、下次开窗仍是它；底座是已接通的真实 API v1 —— OAuth 2.1 + PKCE 登录、
 > 刷新令牌进系统凭据库、全量/增量同步、离线变更队列、正文/译文/图片本地优先阅读、
 > 订阅级一键离线缓存、推荐文章与「我的推荐」、`Shift+B` 收藏任意网页到「我的收藏」、
@@ -56,11 +57,25 @@ cargo run -p tela-app -- demo --chapter mock-long
 | `TELA_API_BASE_URL` | `https://api.telaread.com` | API 基址 |
 | `TELA_AUTH_BASE_URL` | `https://telaread.com` | 授权页站点 |
 | `TELA_DB` | 见下方说明 | SQLite 路径 |
-| `TELA_LANG` | `zh-Hans` | GUI 装配的默认译文语言；CLI 用全局 `--lang`（未指定时 `zh-Hans`） |
+| `TELA_UI_LANG` | 随系统区域设置 | 界面语言覆盖：`en` / `zh` / `zh-Hans` / `zh_CN` …；`auto` 恢复自动选择 |
+| `TELA_LANG` | 随系统区域设置 | GUI 的默认译文语言：中文环境 `zh-Hans`（繁体区域 `zh-Hant`），其他环境回退 `en`；显式设置优先。CLI 仍用全局 `--lang`（未指定时 `zh-Hans`） |
 | `TELA_TOKEN_STORE` | `keyring` | `memory` / `ephemeral` 仅用于测试或临时会话，退出即失效 |
 | `TELA_DEMO` | （未设置） | GUI 默认真实 API（登录模式）；`1`/`true`/`yes`/`on` 进入 demo |
 | `TELA_DEV_SEED` | （未设置） | demo 装配且空库时是否写演示数据；`0` 关闭 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | 继承环境 | 标准代理变量（大小写均可），真实 API 与网页抓取请求都会走代理 |
+
+#### 界面语言
+
+GUI 会根据系统区域设置自动选择界面语言，查找顺序是
+`LC_ALL` → `LC_MESSAGES` → `LANG` → `LANGUAGE`：
+
+- `zh*`（例如 `zh_CN.UTF-8`、`zh_TW.UTF-8`）：中文界面（文案为简体中文），
+  默认译文语言是 `zh-Hans`，繁体中文区域是 `zh-Hant`；
+- 其他语言、`C` / `POSIX`，或这些变量都未设置：英文界面，默认译文语言是 `en`。
+
+`TELA_UI_LANG` 可以强制指定界面语言（`en`、`zh`、`zh-Hans`、`zh_CN` …；`auto`
+恢复自动选择），`TELA_LANG` 则独立控制译文语言。AppImage 与 macOS 应用使用同一规则。
+终端 CLI（`tela-app`）的交互输出仍为中文，但支持 `--lang` 选择译文语言。
 
 #### 走本地代理
 
@@ -125,7 +140,7 @@ HTTPS_PROXY=http://127.0.0.1:7888 tela-desktop
 ```bash
 cargo build --workspace --locked                          # 构建
 cargo test --workspace --locked                           # 全部测试（含真实 API fixture 契约）
-cargo run -p tela-app -- --version                        # tela-app 0.4.10
+cargo run -p tela-app -- --version                        # tela-app 0.5.0
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -243,7 +258,7 @@ scripts/tela-gui-real.sh --check    # 无窗口数据冒烟（读 tmp/tela.env +
 ### 主题
 
 - 侧栏底部有「主题 · 当前主题名」入口，点开是主题选择器：内置 **Catppuccin Mocha**
-  （深色）、**Catppuccin Latte**（浅色）与 **Paper 纸页**（暖色 + 衬线正文 + 书页图标）。
+  （深色）、**Catppuccin Latte**（浅色）与 **Paper**（暖色 + 衬线正文 + 书页图标）。
 - 一个主题就是一组配置，分三类：**图标**（博客、收藏、文章、推荐、按钮、打开原文、
   缓存、新增、移除、刷新、主题入口）、**字体与颜色**（界面/正文/标题/代码字体，字号、行高、
   段落间距，以及正文标题/链接/代码/引用/选区等颜色）、**边框修饰**（描边、分隔线、焦点）。
@@ -432,8 +447,8 @@ SQLite 采用 schema v6（旧库打开时只补表，不丢已有数据）：
 ```bash
 # tag 去掉 v 前缀后必须等于 Cargo.toml 里 tela-app 的版本
 # 仓库变量 TELA_CLIENT_ID 必须在构建前配好（发布包内置它）
-git tag -a v0.4.10 -m "Tela Desktop v0.4.10"
-git push origin v0.4.10
+git tag -a v0.5.0 -m "Tela Desktop v0.5.0"
+git push origin v0.5.0
 ```
 
 推送 tag 后：
@@ -452,8 +467,8 @@ git push origin v0.4.10
 预发布用带连字符的 tag，会自动标记为 prerelease：
 
 ```bash
-git tag -a v0.4.10-rc.1 -m "Tela Desktop v0.4.10-rc.1"
-git push origin v0.4.10-rc.1
+git tag -a v0.5.0-rc.1 -m "Tela Desktop v0.5.0-rc.1"
+git push origin v0.5.0-rc.1
 ```
 
 ### Linux 包：tar.gz 与 AppImage
@@ -465,12 +480,12 @@ X11 键盘库）由发行版提供；AppImage 额外内置了 `libxkbcommon-x11`
 ```bash
 # tar.gz：解压后直接跑
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage：单文件，chmod 之后就能运行
-chmod +x tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.5.0-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImage 需要 FUSE2 才能挂载：Arch `sudo pacman -S fuse2`、Debian/Ubuntu

@@ -99,7 +99,8 @@ cargo run -p tela-app -- login --ephemeral    # 刷新令牌只放内存（不�
 | `TELA_API_BASE_URL` | `https://api.telaread.com` | API 基址（测试可指向本地） |
 | `TELA_AUTH_BASE_URL` | `https://telaread.com` | 授权页站点（`/connect`） |
 | `TELA_DB` | `%APPDATA%\tela\tela.db`（Windows）/ `$XDG_DATA_HOME/tela/tela.db` | SQLite 路径 |
-| `TELA_LANG` | `zh-Hans` | 译文语言：`zh-Hans` / `zh-Hant` / `en` / `fr` |
+| `TELA_LANG` | 随系统区域设置 | GUI 译文语言：中文环境 `zh-Hans` / `zh-Hant`，其余回退 `en`；可显式指定 `zh-Hans` / `zh-Hant` / `en` / `fr`。CLI 的 `--lang` 默认 `zh-Hans` |
+| `TELA_UI_LANG` | 随系统区域设置 | 界面语言覆盖：`en` / `zh` / `zh-Hans` / `zh_CN` …；`auto` 恢复按 `LANG` / `LC_*` 自动选择 |
 | `TELA_TOKEN_STORE` | `keyring` | `memory` 只在测试/临时会话使用 |
 | `TELA_DEMO` | （未设置） | GUI 默认真实 API（登录模式）；`1`/`true` 进入 demo |
 | `TELA_DEV_SEED` | （未设置） | demo 装配是否写演示数据；`0` 关闭 |

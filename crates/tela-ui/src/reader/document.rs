@@ -13,6 +13,7 @@
 
 use tela_content::{Chapter, ChapterRequest, TranslationView};
 
+use crate::i18n::t;
 use crate::reader::ViewMode;
 
 /// 图片块在无可用图片渲染时的降级文本前缀。
@@ -89,10 +90,19 @@ impl TranslationStatus {
     /// 顶部的状态说明文案。
     pub fn label(self) -> &'static str {
         match self {
-            Self::Missing => "本章暂无译文，已显示原文",
-            Self::Pending => "翻译进行中，先显示原文",
-            Self::Complete => "译文已就绪",
-            Self::Partial => "译文部分缺失（未翻译段落显示原文）",
+            Self::Missing => t(
+                "本章暂无译文，已显示原文",
+                "No translation for this chapter; showing the original",
+            ),
+            Self::Pending => t(
+                "翻译进行中，先显示原文",
+                "Translation in progress; showing the original",
+            ),
+            Self::Complete => t("译文已就绪", "Translation ready"),
+            Self::Partial => t(
+                "译文部分缺失（未翻译段落显示原文）",
+                "Translation incomplete (untranslated paragraphs show the original)",
+            ),
         }
     }
 
@@ -340,11 +350,11 @@ pub fn html_to_text(html: &str) -> String {
             let alt = attribute(tag, "alt").unwrap_or_default();
             let alt = alt.trim();
             if alt.is_empty() {
-                out.push_str(IMAGE_PLACEHOLDER);
+                out.push_str(t(IMAGE_PLACEHOLDER, "[Image"));
                 out.push(']');
             } else {
-                out.push_str(IMAGE_PLACEHOLDER);
-                out.push('：');
+                out.push_str(t(IMAGE_PLACEHOLDER, "[Image"));
+                out.push_str(t("：", ": "));
                 out.push_str(alt);
                 out.push(']');
             }
@@ -546,8 +556,8 @@ fn strip_tags_preserving_whitespace(html: &str) -> String {
             "br" => out.push('\n'),
             "img" => {
                 if let Some(alt) = attribute(tag, "alt").filter(|alt| !alt.trim().is_empty()) {
-                    out.push_str(IMAGE_PLACEHOLDER);
-                    out.push('：');
+                    out.push_str(t(IMAGE_PLACEHOLDER, "[Image"));
+                    out.push_str(t("：", ": "));
                     out.push_str(alt.trim());
                     out.push(']');
                 }

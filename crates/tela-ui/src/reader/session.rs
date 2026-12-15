@@ -13,6 +13,7 @@ use tela_content::api::{ChapterRequest, ContentApi};
 use tela_content::model::Chapter;
 use tela_proto::TelaError;
 
+use crate::i18n::{current, t};
 use crate::reader::ViewMode;
 use crate::reader::document::{ReaderDocument, ReaderRow, TranslationStatus};
 
@@ -80,19 +81,37 @@ impl ReaderState {
     /// 顶部状态说明（四态统一入口）。
     pub fn status_label(&self) -> String {
         match self {
-            Self::Loading => "加载中…".to_string(),
-            Self::Empty => EMPTY_HINT.to_string(),
+            Self::Loading => t("加载中…", "Loading…").to_string(),
+            Self::Empty => t(
+                "本章没有可显示的正文内容",
+                "This chapter has no readable content",
+            )
+            .to_string(),
             Self::Ready(doc) => match doc.translation_status {
                 TranslationStatus::Partial => {
-                    format!(
-                        "{}（{} 段显示原文）",
-                        doc.translation_status.label(),
-                        doc.gap_count()
-                    )
+                    if current().is_en() {
+                        format!(
+                            "{} ({} paragraphs show the original)",
+                            doc.translation_status.label(),
+                            doc.gap_count()
+                        )
+                    } else {
+                        format!(
+                            "{}（{} 段显示原文）",
+                            doc.translation_status.label(),
+                            doc.gap_count()
+                        )
+                    }
                 }
                 _ => doc.translation_status.label().to_string(),
             },
-            Self::Failed { message, .. } => format!("加载失败：{message}（按 r 重试）"),
+            Self::Failed { message, .. } => {
+                if current().is_en() {
+                    format!("Failed to load: {message} (press r to retry)")
+                } else {
+                    format!("加载失败：{message}（按 r 重试）")
+                }
+            }
         }
     }
 }
