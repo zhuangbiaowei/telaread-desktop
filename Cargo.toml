@@ -10,9 +10,11 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+# vendor/ 里的本地补丁 crate 不属于 workspace（见文件末尾的 [patch.crates-io]）。
+exclude = ["vendor"]
 
 [workspace.package]
-version = "0.4.9"
+version = "0.4.10"
 edition = "2024"
 # gpui-kit 1.0 的 gpui-macros 用到 1.100 才稳定的 str::trim_prefix。
 rust-version = "1.100"
@@ -97,3 +99,10 @@ unsafe_code = "forbid"
 dbg_macro = "warn"
 todo = "warn"
 unimplemented = "warn"
+
+# gpui 0.3.0 的 X11 后端在没有合成管理器的会话里会选 32 位 ARGB visual，
+# 窗口因此整块显示成黑色（Xvfb、未开合成的 Xfce / i3 / openbox 等）。
+# 本地补丁在 vendor/gpui_platform_linux，说明见该目录的 README.tela.md；
+# 上游修复后删除这个 patch 和目录即可。
+[patch.crates-io]
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }

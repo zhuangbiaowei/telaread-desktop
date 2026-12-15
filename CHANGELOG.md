@@ -3,6 +3,20 @@
 本项目的版本发布见 [GitHub Releases](https://github.com/zhuangbiaowei/telaread-desktop/releases)。
 下面按版本记录桌面端的主要变化；更细的提交历史见 `git log`。
 
+## v0.4.10 — 2026-12-15
+
+**修复无合成器 X11 桌面上的黑屏**：窗口不再在没有 compositor 的 X11 会话里选 32 位 ARGB visual。
+
+- gpui 0.3.0 的 X11 后端原先无条件优先选 depth-32 的透明 visual。X11 没有合成
+  管理器时，这样的窗口会整块显示为黑色（Xvfb、未开合成的 Xfce / i3 / openbox
+  等都会遇到）。现在只有检测到合成器（`_NET_WM_CM_Sn` 的 selection owner）时才用
+  透明 visual，否则使用不透明的 24 位 visual。
+- 顺带修正合成器检测：`_NET_SUPPORTING_WM_CHECK` 只说明有窗口管理器，不能说明
+  在合成；原先把它算作合成器会误判。`_NET_WM_CM_Sn` 的 `n` 应为屏幕序号，而
+  原代码填的是 root 窗口 id，这条检测实际上从未生效。
+- 补丁是 `vendor/gpui_platform_linux` 里的本地副本，通过 `[patch.crates-io]` 接入；
+  上游发布修复后可删除。已在 Ubuntu 22.04 的 Xvfb + icewm 下验证窗口能正常绘制。
+
 ## v0.4.9 — 2026-12-15
 
 **AppImage 能在 Ubuntu 22.04 上启动了**：Linux 构建改用 Ubuntu 22.04，并把 X11 键盘库打进 AppImage。

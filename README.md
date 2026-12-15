@@ -4,7 +4,7 @@
 
 基于 [Tela](https://telaread.com) 的桌面阅读器（Rust + [GPUI Kit](https://github.com/longbridge/gpui-kit)）。
 
-> **当前进度（v0.4.9）**：**网页更新跟随 + 主题化界面 + 真实 API v1 底座** —— 网页端改了文章，
+> **当前进度（v0.4.10）**：**网页更新跟随 + 主题化界面 + 真实 API v1 底座** —— 网页端改了文章，
 > 同步后正在读的正文会自动换成新的 `contentKey`；收藏的网页在打开时后台检查更新
 > （也可以 `Shift+R` 立即刷新）。界面支持三套内置主题
 > （Catppuccin Mocha / Latte、Paper 纸页）与本机 TOML 主题（图标、字体、颜色、边框都可配），
@@ -125,7 +125,7 @@ HTTPS_PROXY=http://127.0.0.1:7888 tela-desktop
 ```bash
 cargo build --workspace --locked                          # 构建
 cargo test --workspace --locked                           # 全部测试（含真实 API fixture 契约）
-cargo run -p tela-app -- --version                        # tela-app 0.4.9
+cargo run -p tela-app -- --version                        # tela-app 0.4.10
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -432,8 +432,8 @@ SQLite 采用 schema v6（旧库打开时只补表，不丢已有数据）：
 ```bash
 # tag 去掉 v 前缀后必须等于 Cargo.toml 里 tela-app 的版本
 # 仓库变量 TELA_CLIENT_ID 必须在构建前配好（发布包内置它）
-git tag -a v0.4.9 -m "Tela Desktop v0.4.9"
-git push origin v0.4.9
+git tag -a v0.4.10 -m "Tela Desktop v0.4.10"
+git push origin v0.4.10
 ```
 
 推送 tag 后：
@@ -452,8 +452,8 @@ git push origin v0.4.9
 预发布用带连字符的 tag，会自动标记为 prerelease：
 
 ```bash
-git tag -a v0.4.9-rc.1 -m "Tela Desktop v0.4.9-rc.1"
-git push origin v0.4.9-rc.1
+git tag -a v0.4.10-rc.1 -m "Tela Desktop v0.4.10-rc.1"
+git push origin v0.4.10-rc.1
 ```
 
 ### Linux 包：tar.gz 与 AppImage
@@ -465,12 +465,12 @@ X11 键盘库）由发行版提供；AppImage 额外内置了 `libxkbcommon-x11`
 ```bash
 # tar.gz：解压后直接跑
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage：单文件，chmod 之后就能运行
-chmod +x tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImage 需要 FUSE2 才能挂载：Arch `sudo pacman -S fuse2`、Debian/Ubuntu

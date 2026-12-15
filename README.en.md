@@ -4,7 +4,7 @@ A desktop reader for [Tela](https://telaread.com) (Rust + [GPUI Kit](https://git
 
 English | [简体中文](./README.md)
 
-> **Current status (v0.4.9)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
+> **Current status (v0.4.10)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
 > when a post changes on the web, the article that is open switches to the new `contentKey` after
 > sync, and bookmarked pages re-check for updates when opened (or immediately with `Shift+R`).
 > The interface has three built-in themes
@@ -115,7 +115,7 @@ Prerequisites: Rust stable ≥ 1.100 (gpui-kit 1.0's macros use `str::trim_prefi
 ```bash
 cargo build --workspace --locked                          # build
 cargo test --workspace --locked                           # all tests (including real API fixture contracts)
-cargo run -p tela-app -- --version                        # tela-app 0.4.9
+cargo run -p tela-app -- --version                        # tela-app 0.4.10
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -359,8 +359,8 @@ Releases are automated by [`release.yml`](./.github/workflows/release.yml):
 ```bash
 # after removing the v prefix, the tag must equal tela-app's version in Cargo.toml
 # the TELA_CLIENT_ID repository variable must be configured before building (release packages embed it)
-git tag -a v0.4.9 -m "Tela Desktop v0.4.9"
-git push origin v0.4.9
+git tag -a v0.4.10 -m "Tela Desktop v0.4.10"
+git push origin v0.4.10
 ```
 
 After pushing the tag:
@@ -378,8 +378,8 @@ After pushing the tag:
 Pre-releases use a hyphenated tag and are automatically marked as prerelease:
 
 ```bash
-git tag -a v0.4.9-rc.1 -m "Tela Desktop v0.4.9-rc.1"
-git push origin v0.4.9-rc.1
+git tag -a v0.4.10-rc.1 -m "Tela Desktop v0.4.10-rc.1"
+git push origin v0.4.10-rc.1
 ```
 
 ### Linux packages: tar.gz and AppImage
@@ -392,12 +392,12 @@ built on Ubuntu 22.04 and therefore require glibc ≥ 2.35.
 ```bash
 # tar.gz: unpack and run
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage: a single file, just make it executable
-chmod +x tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.4.10-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImages need FUSE2 to mount: `sudo pacman -S fuse2` on Arch,
