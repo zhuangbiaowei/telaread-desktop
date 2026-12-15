@@ -3,6 +3,18 @@
 本项目的版本发布见 [GitHub Releases](https://github.com/zhuangbiaowei/telaread-desktop/releases)。
 下面按版本记录桌面端的主要变化；更细的提交历史见 `git log`。
 
+## v0.4.9 — 2026-12-15
+
+**AppImage 能在 Ubuntu 22.04 上启动了**：Linux 构建改用 Ubuntu 22.04，并把 X11 键盘库打进 AppImage。
+
+- Linux 构建 runner 从 `ubuntu-24.04` 换成 `ubuntu-22.04`：产物只引用 glibc 2.35 及以下的
+  符号。之前是在 24.04 上构建的，引用了 `GLIBC_2.38/2.39`（`__isoc23_sscanf`、`__isoc23_strtol`），
+  而 appimage.github.io 的测试机（以及不少用户的系统）只有 glibc 2.35，加载不了。
+- AppImage 内置 `libxkbcommon-x11.so.0`、`libxkbcommon.so.0`、`libxcb-xkb.so.1`，
+  由 `AppRun` 加入 `LD_LIBRARY_PATH`。目录测试机没有 `libxkbcommon-x11-0`，之前
+  `tela-gui` 一启动就报错退出。glibc、`libgcc_s`、`libxcb` 仍在 AppImage 的 excludelist
+  里，继续使用宿主提供的版本。
+
 ## v0.4.8 — 2026-12-15
 
 **通过 AppImage 官方目录的校验**：`.desktop` 文件的 `Version` 从 1.5 降到 1.4。

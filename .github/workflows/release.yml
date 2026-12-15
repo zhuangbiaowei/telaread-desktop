@@ -2,11 +2,14 @@
 #
 # 流程：
 #   1. verify：校验 tag 与 Cargo 版本一致，并在 Linux 上跑完整测试；
-#   2. build：ubuntu-24.04 + windows-latest + macOS（Apple Silicon / Intel）
+#   2. build：ubuntu-22.04 + windows-latest + macOS（Apple Silicon / Intel）
 #      原生构建 tela-app / tela-gui，并各自打包：
 #        - Linux：tar.gz（解压即用）+ AppImage（单文件，带桌面集成）；
 #        - Windows：zip（静态 CRT，解压即用）；
 #        - macOS：Tela.app bundle + ad-hoc 签名，装进 zip；
+#      Linux 用 22.04 而不是更新的 runner，是为了让产物只引用 glibc 2.35
+#      及以下的符号：AppImage 目录的测试机（appimage.github.io）就是 22.04，
+#      在 24.04 上构建得到的二进制会因为 GLIBC_2.38/2.39 在那里无法启动。
 #   3. release：汇总四个平台的产物，创建 GitHub Release。
 #
 # macOS 只做 ad-hoc 签名（`codesign -s -`），不需要 Apple 开发者账号，但
@@ -99,7 +102,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
+          - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive: tar.gz
           - os: windows-latest
@@ -217,7 +220,8 @@ jobs:
 
       # AppImage = squashfs + 自带运行时，用户下载后 chmod +x 就能双击运行，
       # 不需要解压、不需要把二进制留在某个目录里。系统库（Vulkan / 字体 /
-      # Wayland）仍然由宿主提供，和 tar.gz 的依赖完全一致。
+      # Wayland）仍然由宿主提供，和 tar.gz 的依赖大体一致；只有
+      # libxkbcommon-x11 这类不保证存在的私有库才随 AppImage 一起打（见下）。
       - name: Package (Linux, AppImage)
         if: runner.os == 'Linux'
         shell: bash
@@ -240,6 +244,20 @@ jobs:
           cp "$appdir/tela-desktop.png" "$appdir/.DirIcon"
           install -m644 packaging/linux/tela-desktop.png \
             "$appdir/usr/share/icons/hicolor/512x512/apps/tela-desktop.png"
+
+          # gpui 的 X11 后端直接链接 libxkbcommon-x11，它不保证装在每个系统上
+          # （appimage.github.io 的测试机就没有），所以连同它的依赖一起打进
+          # AppImage。glibc、libgcc_s、libxcb 等仍由宿主提供：这些在 AppImage
+          # 的 excludelist 里，打进去反而会和系统里其他库冲突。
+          mkdir -p "$appdir/usr/lib"
+          for lib in libxkbcommon-x11.so.0 libxkbcommon.so.0 libxcb-xkb.so.1; do
+            path=$(ldconfig -p | awk -v lib="$lib" '$1 == lib { print $NF; exit }')
+            if [ -z "$path" ]; then
+              echo "::error::构建机上没有 $lib，无法打进 AppImage" >&2
+              exit 1
+            fi
+            cp -L "$path" "$appdir/usr/lib/"
+          done
 
           if command -v desktop-file-validate >/dev/null 2>&1; then
             desktop-file-validate "$appdir/tela-desktop.desktop"

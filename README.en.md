@@ -4,7 +4,7 @@ A desktop reader for [Tela](https://telaread.com) (Rust + [GPUI Kit](https://git
 
 English | [简体中文](./README.md)
 
-> **Current status (v0.4.8)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
+> **Current status (v0.4.9)**: **Web updates followed, themed UI, on top of the real API v1 foundation** —
 > when a post changes on the web, the article that is open switches to the new `contentKey` after
 > sync, and bookmarked pages re-check for updates when opened (or immediately with `Shift+R`).
 > The interface has three built-in themes
@@ -115,7 +115,7 @@ Prerequisites: Rust stable ≥ 1.100 (gpui-kit 1.0's macros use `str::trim_prefi
 ```bash
 cargo build --workspace --locked                          # build
 cargo test --workspace --locked                           # all tests (including real API fixture contracts)
-cargo run -p tela-app -- --version                        # tela-app 0.4.8
+cargo run -p tela-app -- --version                        # tela-app 0.4.9
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -359,8 +359,8 @@ Releases are automated by [`release.yml`](./.github/workflows/release.yml):
 ```bash
 # after removing the v prefix, the tag must equal tela-app's version in Cargo.toml
 # the TELA_CLIENT_ID repository variable must be configured before building (release packages embed it)
-git tag -a v0.4.8 -m "Tela Desktop v0.4.8"
-git push origin v0.4.8
+git tag -a v0.4.9 -m "Tela Desktop v0.4.9"
+git push origin v0.4.9
 ```
 
 After pushing the tag:
@@ -378,28 +378,33 @@ After pushing the tag:
 Pre-releases use a hyphenated tag and are automatically marked as prerelease:
 
 ```bash
-git tag -a v0.4.8-rc.1 -m "Tela Desktop v0.4.8-rc.1"
-git push origin v0.4.8-rc.1
+git tag -a v0.4.9-rc.1 -m "Tela Desktop v0.4.9-rc.1"
+git push origin v0.4.9-rc.1
 ```
 
 ### Linux packages: tar.gz and AppImage
 
-Both ship the same binaries (`tela-gui` + `tela-app`) and need the same system libraries
-(Wayland / Vulkan / fonts, provided by the distribution); only the distribution format differs:
+Both ship the same binaries (`tela-gui` + `tela-app`). System libraries (Wayland / Vulkan /
+fonts / X11 keyboard) come from the distribution; the AppImage additionally bundles a few
+libraries that desktops do not necessarily have (`libxkbcommon-x11` and friends). Both are
+built on Ubuntu 22.04 and therefore require glibc ≥ 2.35.
 
 ```bash
 # tar.gz: unpack and run
 mkdir -p ~/.local/tela
-tar -xzf tela-desktop-v0.4.8-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
+tar -xzf tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/tela
 ~/.local/tela/tela-gui
 
 # AppImage: a single file, just make it executable
-chmod +x tela-desktop-v0.4.8-x86_64-unknown-linux-gnu.AppImage
-./tela-desktop-v0.4.8-x86_64-unknown-linux-gnu.AppImage
+chmod +x tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
+./tela-desktop-v0.4.9-x86_64-unknown-linux-gnu.AppImage
 ```
 
 - AppImages need FUSE2 to mount: `sudo pacman -S fuse2` on Arch,
   `sudo apt install libfuse2t64` on Debian/Ubuntu.
+- The AppImage bundles `libxkbcommon-x11`, `libxkbcommon` and `libxcb-xkb`; the tar.gz uses
+  the system copies, so it needs `libxkbcommon-x11` installed
+  (Debian/Ubuntu: `sudo apt install libxkbcommon-x11-0`).
 - Without FUSE (containers, minimal systems) you can extract and run:
   `APPIMAGE_EXTRACT_AND_RUN=1 ./tela-desktop-….AppImage`, or
   `./tela-desktop-….AppImage --appimage-extract` followed by `squashfs-root/AppRun`.

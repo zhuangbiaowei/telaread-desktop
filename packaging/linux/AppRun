@@ -7,6 +7,11 @@ set -eu
 
 HERE=$(dirname "$(readlink -f "$0")")
 
+# AppImage 自带的私有库（如 libxkbcommon-x11）在 usr/lib；宿主已有的库
+# （glibc、libxcb 等）不在里面。把私有的库放在搜索路径最前面。
+LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH
+
 # AppImage 挂载时 $PWD 是用户当前目录，GPUI 需要在有 X11/Wayland 的会话里启动；
 # 只做一次很轻的提示，真正的失败信息仍然由 tela-gui 自己写到数据目录的日志里。
 if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
